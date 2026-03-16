@@ -173,8 +173,10 @@ const Contact = () => {
                         placeholder="Tell us about your hospital and what you need..."
                       />
                     </div>
-                    <Button type="submit" variant="cta" size="lg" className="w-full">
-                      <Send size={16} /> Request Demo
+                    {error && <p className="text-destructive text-sm">{error}</p>}
+                    <Button type="submit" variant="cta" size="lg" className="w-full" disabled={loading}>
+                      {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                      {loading ? "Submitting..." : "Request Demo"}
                     </Button>
                   </form>
                 </div>
