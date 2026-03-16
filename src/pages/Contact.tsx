@@ -3,7 +3,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
-import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2 } from "lucide-react";
+import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2, Clock, Headphones } from "lucide-react";
+import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
 import medicHero from "@/assets/medic-hero.png";
 
 const Contact = () => {
@@ -21,22 +22,68 @@ const Contact = () => {
     <div className="min-h-screen">
       <Navbar />
 
-      <section className="relative pt-32 pb-20 overflow-hidden">
+      {/* Hero */}
+      <section className="relative pt-32 pb-24 overflow-hidden">
         <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-l from-[hsl(209,100%,36%)]/85 via-[hsl(0,0%,0%)]/75 to-[hsl(145,100%,25%)]/70" />
+          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(209,100%,36%)]/30" />
         </div>
-        <div className="container mx-auto px-4 text-center relative z-10">
-          <h1 className="animate-fade-up text-4xl lg:text-5xl font-extrabold text-white mb-4">
-            Request a Demo
-          </h1>
-          <p className="animate-fade-up animate-fade-up-delay-1 text-white/70 max-w-xl mx-auto text-lg">
-            See MediLink HMIS in action. Our team in Nairobi is ready to show you how we can transform your hospital.
-          </p>
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="max-w-2xl">
+            <div className="animate-fade-up inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-5 py-2 mb-6">
+              <KenyaBadge />
+              <span className="text-white/80 text-sm">Based in Nairobi, Kenya</span>
+            </div>
+            <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6 leading-tight">
+              Let's Transform{" "}
+              <span className="text-accent">Your Hospital</span>
+            </h1>
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl text-lg leading-relaxed">
+              See MediLink HMIS in action. Our team in Nairobi is ready to show you how we can transform your hospital.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="section-light py-20">
+      <KenyaStripe />
+
+      {/* Quick contact highlights (unique to Contact) */}
+      <section className="bg-card border-b border-border py-10">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+            <div className="flex items-center gap-3 justify-center">
+              <div className="p-2.5 rounded-xl bg-accent/10">
+                <Headphones size={20} className="text-accent" />
+              </div>
+              <div>
+                <p className="font-bold text-card-foreground text-sm">24/7 Support</p>
+                <p className="text-xs text-muted-foreground">Always here for you</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 justify-center">
+              <div className="p-2.5 rounded-xl bg-primary/10">
+                <Clock size={20} className="text-primary" />
+              </div>
+              <div>
+                <p className="font-bold text-card-foreground text-sm">Response in 24hrs</p>
+                <p className="text-xs text-muted-foreground">Demo scheduling</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 justify-center">
+              <div className="p-2.5 rounded-xl bg-gold/10">
+                <MapPin size={20} className="text-gold" />
+              </div>
+              <div>
+                <p className="font-bold text-card-foreground text-sm">Westlands, Nairobi</p>
+                <p className="text-xs text-muted-foreground">Visit us anytime</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Form + Contact Info */}
+      <section className="section-light py-24">
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-16 max-w-6xl mx-auto">
             {/* Form */}
@@ -52,9 +99,10 @@ const Contact = () => {
                   </p>
                 </div>
               ) : (
-                <div className="bg-card rounded-2xl border border-border p-8 shadow-lg">
+                <div className="bg-card rounded-2xl border border-border p-8 shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[hsl(0,0%,0%)] via-[hsl(0,100%,37%)] to-[hsl(145,100%,25%)]" />
                   <h3 className="text-xl font-bold text-card-foreground mb-6">Request a Free Demo</h3>
-                  <form onSubmit={handleSubmit} className="space-y-4">
+                  <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
                         <label className="text-sm font-medium text-card-foreground mb-1.5 block">Your Name *</label>
@@ -62,7 +110,7 @@ const Contact = () => {
                           required
                           value={form.name}
                           onChange={(e) => setForm({ ...form, name: e.target.value })}
-                          className="w-full bg-background border border-input rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                          className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                           placeholder="Dr. Jane Mwangi"
                         />
                       </div>
@@ -72,7 +120,7 @@ const Contact = () => {
                           required
                           value={form.hospital}
                           onChange={(e) => setForm({ ...form, hospital: e.target.value })}
-                          className="w-full bg-background border border-input rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                          className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                           placeholder="Kenyatta National Hospital"
                         />
                       </div>
@@ -85,7 +133,7 @@ const Contact = () => {
                           required
                           value={form.email}
                           onChange={(e) => setForm({ ...form, email: e.target.value })}
-                          className="w-full bg-background border border-input rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                          className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                           placeholder="jane@hospital.co.ke"
                         />
                       </div>
@@ -94,7 +142,7 @@ const Contact = () => {
                         <input
                           value={form.phone}
                           onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                          className="w-full bg-background border border-input rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                          className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                           placeholder="+254 700 000 000"
                         />
                       </div>
@@ -105,7 +153,7 @@ const Contact = () => {
                         rows={4}
                         value={form.message}
                         onChange={(e) => setForm({ ...form, message: e.target.value })}
-                        className="w-full bg-background border border-input rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
+                        className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
                         placeholder="Tell us about your hospital and what you need..."
                       />
                     </div>
@@ -124,7 +172,7 @@ const Contact = () => {
                   <h3 className="text-xl font-bold text-card-foreground mb-6">Contact Information</h3>
                   <div className="space-y-5">
                     <div className="flex items-start gap-4">
-                      <div className="p-2.5 rounded-lg bg-primary/10 shrink-0">
+                      <div className="p-2.5 rounded-xl bg-primary/10 shrink-0">
                         <MapPin size={20} className="text-primary" />
                       </div>
                       <div>
@@ -133,7 +181,7 @@ const Contact = () => {
                       </div>
                     </div>
                     <div className="flex items-start gap-4">
-                      <div className="p-2.5 rounded-lg bg-accent/10 shrink-0">
+                      <div className="p-2.5 rounded-xl bg-accent/10 shrink-0">
                         <Phone size={20} className="text-accent" />
                       </div>
                       <div>
@@ -142,7 +190,7 @@ const Contact = () => {
                       </div>
                     </div>
                     <div className="flex items-start gap-4">
-                      <div className="p-2.5 rounded-lg bg-primary/10 shrink-0">
+                      <div className="p-2.5 rounded-xl bg-primary/10 shrink-0">
                         <Mail size={20} className="text-primary" />
                       </div>
                       <div>
@@ -152,13 +200,13 @@ const Contact = () => {
                     </div>
                   </div>
                   <div className="flex gap-3 mt-6 pt-6 border-t border-border">
-                    <a href="#" className="p-2.5 rounded-lg bg-muted hover:bg-primary/10 transition-colors">
+                    <a href="#" className="p-2.5 rounded-xl bg-muted hover:bg-primary/10 transition-colors">
                       <Linkedin size={18} className="text-muted-foreground" />
                     </a>
-                    <a href="#" className="p-2.5 rounded-lg bg-muted hover:bg-primary/10 transition-colors">
+                    <a href="#" className="p-2.5 rounded-xl bg-muted hover:bg-primary/10 transition-colors">
                       <Twitter size={18} className="text-muted-foreground" />
                     </a>
-                    <a href="mailto:info@medilink.co.ke" className="p-2.5 rounded-lg bg-muted hover:bg-primary/10 transition-colors">
+                    <a href="mailto:info@medilink.co.ke" className="p-2.5 rounded-xl bg-muted hover:bg-primary/10 transition-colors">
                       <Mail size={18} className="text-muted-foreground" />
                     </a>
                   </div>

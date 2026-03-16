@@ -3,7 +3,8 @@ import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Star, ArrowRight, X } from "lucide-react";
+import { CheckCircle2, Star, ArrowRight, X, HelpCircle } from "lucide-react";
+import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
 import medicHero from "@/assets/medic-hero.png";
 
 const plans = [
@@ -66,27 +67,43 @@ const plans = [
   },
 ];
 
+const faqs = [
+  { q: "Can I switch plans later?", a: "Yes, you can upgrade or downgrade your plan at any time. Changes take effect at the next billing cycle." },
+  { q: "Is there a setup fee?", a: "No setup fees. Our team handles onboarding, data migration, and training at no extra cost for Pro and Enterprise plans." },
+  { q: "Do you support NHIF/SHA billing?", a: "Yes, our Pro and Enterprise plans include full NHIF and SHA claims integration with automated processing." },
+  { q: "What payment methods do you accept?", a: "We accept M-Pesa, bank transfer, credit/debit cards, and purchase orders for Enterprise clients." },
+];
+
 const Pricing = () => {
   return (
     <div className="min-h-screen">
       <Navbar />
 
-      <section className="relative pt-32 pb-20 overflow-hidden">
+      {/* Hero */}
+      <section className="relative pt-32 pb-24 overflow-hidden">
         <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-bl from-[hsl(145,100%,25%)]/80 via-[hsl(209,100%,36%)]/80 to-[hsl(0,100%,37%)]/70" />
+          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(145,100%,25%)]/30" />
         </div>
         <div className="container mx-auto px-4 text-center relative z-10">
-          <h1 className="animate-fade-up text-4xl lg:text-5xl font-extrabold text-white mb-4">
-            Simple, Transparent Pricing
+          <div className="animate-fade-up inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-5 py-2 mb-6">
+            <KenyaBadge />
+            <span className="text-white/80 text-sm">Affordable for Kenyan Hospitals</span>
+          </div>
+          <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6">
+            Simple, Transparent{" "}
+            <span className="text-gold">Pricing</span>
           </h1>
-          <p className="animate-fade-up animate-fade-up-delay-1 text-white/70 max-w-xl mx-auto text-lg">
+          <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl mx-auto text-lg">
             No hidden fees. No long-term contracts. Plans for every hospital size.
           </p>
         </div>
       </section>
 
-      <section className="section-light py-20">
+      <KenyaStripe />
+
+      {/* Pricing Cards */}
+      <section className="section-light py-24">
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {plans.map((plan) => (
@@ -112,7 +129,7 @@ const Pricing = () => {
                   <p className="text-sm text-muted-foreground mb-6">{plan.desc}</p>
                   <ul className="space-y-3 mb-8 flex-1">
                     {plan.features.map((f) => (
-                      <li key={f.text} className="flex items-center gap-2 text-sm">
+                      <li key={f.text} className="flex items-center gap-2.5 text-sm">
                         {f.included ? (
                           <CheckCircle2 size={16} className="text-accent shrink-0" />
                         ) : (
@@ -132,11 +149,35 @@ const Pricing = () => {
             ))}
           </div>
 
-          <ScrollAnimate className="text-center mt-16">
+          <ScrollAnimate className="text-center mt-12">
             <p className="text-muted-foreground">
               Need a custom plan? <Link to="/contact" className="text-primary font-semibold hover:underline">Talk to our team</Link>
             </p>
           </ScrollAnimate>
+        </div>
+      </section>
+
+      {/* FAQs (unique to pricing) */}
+      <section className="py-24 bg-card border-t border-border">
+        <div className="container mx-auto px-4 lg:px-8 max-w-3xl">
+          <ScrollAnimate className="text-center mb-14">
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-foreground mb-4">Frequently Asked Questions</h2>
+          </ScrollAnimate>
+          <div className="space-y-6">
+            {faqs.map((faq, i) => (
+              <ScrollAnimate key={faq.q} delay={i * 80}>
+                <div className="bg-background rounded-2xl border border-border p-6">
+                  <div className="flex items-start gap-3">
+                    <HelpCircle size={20} className="text-primary shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="font-bold text-card-foreground mb-2">{faq.q}</h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
+                    </div>
+                  </div>
+                </div>
+              </ScrollAnimate>
+            ))}
+          </div>
         </div>
       </section>
 
