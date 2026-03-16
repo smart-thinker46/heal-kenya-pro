@@ -80,21 +80,17 @@ const Pricing = () => {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative pt-32 pb-24 overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(145,100%,25%)]/30" />
-        </div>
+      <section className="hero-gradient pt-28 pb-16">
         <div className="container mx-auto px-4 text-center relative z-10">
-          <div className="animate-fade-up inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-5 py-2 mb-6">
+          <div className="animate-fade-up inline-flex items-center gap-2 bg-white/8 border border-white/12 rounded-md px-4 py-1.5 mb-5">
             <KenyaBadge />
             <span className="text-white/80 text-sm">Affordable for Kenyan Hospitals</span>
           </div>
-          <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6">
+          <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4">
             Simple, Transparent{" "}
             <span className="text-gold">Pricing</span>
           </h1>
-          <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl mx-auto text-lg">
+          <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl mx-auto">
             No hidden fees. No long-term contracts. Plans for every hospital size.
           </p>
         </div>
