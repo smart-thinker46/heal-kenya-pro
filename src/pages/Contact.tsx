@@ -3,19 +3,39 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
-import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2, Clock, Headphones } from "lucide-react";
+import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2, Clock, Headphones, Loader2 } from "lucide-react";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
-import medicHero from "@/assets/medic-hero.png";
+import { supabase } from "@/integrations/supabase/client";
 
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "", hospital: "", email: "", phone: "", message: "",
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    setError("");
+    try {
+      const { error: dbError } = await supabase
+        .from("demo_requests")
+        .insert({
+          name: form.name.trim(),
+          hospital: form.hospital.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim() || null,
+          message: form.message.trim() || null,
+        });
+      if (dbError) throw dbError;
+      setSubmitted(true);
+    } catch (err: any) {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
