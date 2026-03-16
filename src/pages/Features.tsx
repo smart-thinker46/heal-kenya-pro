@@ -1,6 +1,6 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import medicHero from "@/assets/medic-hero.png";
+
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -88,24 +88,20 @@ const Features = () => {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative pt-32 pb-24 overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(209,100%,36%)]/40" />
-        </div>
+      <section className="hero-gradient pt-28 pb-16">
         <div className="container mx-auto px-4 lg:px-8 relative z-10">
           <div className="max-w-2xl">
             <div className="animate-fade-up">
-              <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-5 py-2 mb-6">
+              <div className="inline-flex items-center gap-2 bg-white/8 border border-white/12 rounded-md px-4 py-1.5 mb-5">
                 <Star size={14} className="text-gold" />
                 <span className="text-white/80 text-sm">35+ Integrated Modules</span>
               </div>
             </div>
-            <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6 leading-tight">
+            <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4 leading-tight">
               Comprehensive Hospital{" "}
               <span className="text-accent">Modules</span>
             </h1>
-            <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl text-lg leading-relaxed">
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
               Every department. Every workflow. One unified platform built specifically for Kenyan healthcare.
             </p>
           </div>

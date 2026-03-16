@@ -35,23 +35,19 @@ const About = () => {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative pt-32 pb-28 overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(0,100%,37%)]/20" />
-        </div>
+      <section className="hero-gradient pt-28 pb-16">
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-2xl">
-            <div className="animate-fade-up flex items-center gap-3 mb-6">
+            <div className="animate-fade-up flex items-center gap-3 mb-5">
               <KenyaFlag size="sm" />
               <KenyaBadge />
             </div>
-            <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6 leading-tight">
+            <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4 leading-tight">
               Built in Kenya,{" "}
               <span className="text-accent">for Kenya's</span>{" "}
               Healthcare Future
             </h1>
-            <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl text-lg leading-relaxed">
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
               Proudly developed in Nairobi to solve real challenges in Kenyan hospitals — by a team that understands local healthcare inside and out.
             </p>
           </div>

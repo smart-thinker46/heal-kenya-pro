@@ -41,120 +41,113 @@ const Index = () => {
       <Navbar />
 
       {/* ─── HERO ─── */}
-      <section className="relative min-h-screen flex items-center overflow-hidden">
-        {/* Left gradient half */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/95 to-transparent z-[1]" />
-        {/* Medic image on the right */}
-        <div className="absolute inset-0">
-          <img
-            src={medicHero}
-            alt="Kenyan healthcare professional"
-            className="w-full h-full object-cover object-top"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/80 to-[hsl(209,100%,36%)]/30" />
-        </div>
-        {/* Accent glows */}
-        <div className="absolute top-1/3 left-0 w-[600px] h-[600px] bg-accent/8 rounded-full blur-[120px] z-[2]" />
-        <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] z-[2]" />
+      <section className="relative min-h-[92vh] flex items-center overflow-hidden bg-gradient-to-br from-[hsl(215,67%,12%)] to-[hsl(210,100%,10%)]">
+        <div className="container mx-auto px-4 lg:px-8 pt-24 pb-20 relative z-10">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left: text content */}
+            <div>
+              <div className="animate-fade-up">
+                <div className="inline-flex items-center gap-2 bg-white/8 border border-white/12 rounded-md px-4 py-1.5 mb-6">
+                  <KenyaBadge />
+                  <span className="text-white/80 text-sm font-medium">Kenya's #1 HMIS Platform</span>
+                </div>
+              </div>
 
-        <div className="container mx-auto px-4 lg:px-8 pt-28 pb-32 relative z-10">
-          <div className="max-w-2xl">
-            <div className="animate-fade-up">
-              <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-full px-5 py-2 mb-8">
-                <KenyaBadge />
-                <span className="text-white/90 text-sm font-medium">Kenya's #1 HMIS Platform</span>
-                <Star size={14} className="text-gold" />
+              <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl md:text-5xl lg:text-6xl font-extrabold text-white leading-[1.1] mb-6 tracking-tight">
+                Intelligent Hospital
+                <br />
+                Management{" "}
+                <span className="text-accent">for Kenya</span>
+              </h1>
+
+              <p className="animate-fade-up animate-fade-up-delay-2 text-lg text-white/65 font-medium mb-3 max-w-lg">
+                Streamline operations. Empower clinicians. Elevate patient care.
+              </p>
+              <p className="animate-fade-up animate-fade-up-delay-3 text-white/45 mb-8 max-w-md text-sm leading-relaxed">
+                Trusted by 500+ hospitals across Kenya. Built with local understanding and global standards.
+              </p>
+
+              <div className="animate-fade-up animate-fade-up-delay-4 flex flex-wrap gap-3">
+                <Link to="/contact">
+                  <Button variant="hero-primary" size="lg">
+                    Request Free Demo
+                    <ArrowRight size={16} />
+                  </Button>
+                </Link>
+                <Link to="/pricing">
+                  <Button variant="hero-secondary" size="lg">
+                    Start Free Trial
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Trust stats inline */}
+              <div className="animate-fade-up animate-fade-up-delay-4 grid grid-cols-2 sm:grid-cols-4 gap-6 mt-12 pt-8 border-t border-white/10">
+                {trustStats.map((stat) => (
+                  <div key={stat.label}>
+                    <p className="text-white font-bold text-xl">{stat.value}</p>
+                    <p className="text-white/40 text-xs mt-0.5">{stat.label}</p>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <h1 className="animate-fade-up animate-fade-up-delay-1 text-5xl md:text-6xl lg:text-7xl font-extrabold text-white leading-[1.05] mb-8 tracking-tight">
-              Intelligent{" "}
-              <span className="bg-gradient-to-r from-accent to-[hsl(145,100%,50%)] bg-clip-text text-transparent">
-                Hospital
-              </span>
-              <br />
-              Management
-              <br />
-              <span className="text-gold">for Kenya</span>
-            </h1>
-
-            <p className="animate-fade-up animate-fade-up-delay-2 text-lg lg:text-xl text-white/70 font-medium mb-4 leading-relaxed max-w-xl">
-              Streamline operations. Empower clinicians. Elevate patient care.
-            </p>
-            <p className="animate-fade-up animate-fade-up-delay-3 text-white/50 mb-10 max-w-lg leading-relaxed">
-              Trusted by 500+ hospitals across Kenya. Built with local understanding and global standards.
-            </p>
-
-            <div className="animate-fade-up animate-fade-up-delay-4 flex flex-wrap gap-4">
-              <Link to="/contact">
-                <Button variant="hero-primary" size="lg" className="text-base px-8 py-6 shadow-lg shadow-accent/25">
-                  Request Free Demo
-                  <ArrowRight size={18} />
-                </Button>
-              </Link>
-              <Link to="/pricing">
-                <Button variant="hero-secondary" size="lg" className="text-base px-8 py-6">
-                  Start Free Trial
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Trust Bar */}
-        <div className="absolute bottom-0 left-0 right-0 bg-[hsl(0,0%,0%)]/40 backdrop-blur-xl border-t border-white/10 z-10">
-          <div className="container mx-auto px-4 py-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-              {trustStats.map((stat) => (
-                <div key={stat.label}>
-                  <p className="text-white font-extrabold text-2xl lg:text-3xl">{stat.value}</p>
-                  <p className="text-white/50 text-sm mt-1">{stat.label}</p>
-                </div>
-              ))}
+            {/* Right: medic image */}
+            <div className="relative animate-fade-up animate-fade-up-delay-3 hidden lg:block">
+              <div className="relative">
+                <img
+                  src={medicHero}
+                  alt="Kenyan healthcare professional using MediLink HMIS"
+                  className="w-full max-w-md mx-auto rounded-lg object-cover object-top shadow-2xl shadow-black/30"
+                  style={{ maxHeight: "520px" }}
+                />
+                {/* Decorative border accent */}
+                <div className="absolute -bottom-2 -right-2 w-full h-full border-2 border-accent/30 rounded-lg -z-10" />
+                <div className="absolute -top-2 -left-2 w-full h-full border-2 border-primary/20 rounded-lg -z-10" />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ─── KENYA STRIPE DIVIDER ─── */}
       <KenyaStripe />
 
       {/* ─── FEATURES PREVIEW ─── */}
-      <section className="section-light py-24 lg:py-32">
+      <section className="section-light py-20 lg:py-24">
         <div className="container mx-auto px-4 lg:px-8">
-          <ScrollAnimate className="text-center mb-16">
-            <KenyaBadge className="justify-center mb-4" />
-            <h2 className="text-3xl lg:text-5xl font-extrabold text-foreground mb-4">
+          <ScrollAnimate className="text-center mb-14">
+            <KenyaBadge className="justify-center mb-3" />
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-foreground mb-3">
               Everything Your Hospital Needs
             </h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
+            <p className="text-muted-foreground max-w-2xl mx-auto">
               A comprehensive, modular platform covering over 35 hospital departments — from outpatient to pharmacy, lab to billing.
             </p>
           </ScrollAnimate>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
             {features.map((f, i) => (
-              <ScrollAnimate key={f.title} delay={i * 80}>
-                <div className="bg-card rounded-2xl border border-border p-7 card-hover relative overflow-hidden group">
+              <ScrollAnimate key={f.title} delay={i * 60}>
+                <div className="bg-card rounded-lg border border-border p-6 card-hover relative overflow-hidden group">
                   <div className={`absolute left-0 top-0 bottom-0 w-1 ${
                     f.premium ? "bg-gold" : f.color === "text-accent" ? "bg-accent" : "bg-primary"
-                  } group-hover:w-1.5 transition-all`} />
+                  }`} />
                   <div className="flex items-start gap-4">
-                    <div className={`p-3 rounded-xl ${
+                    <div className={`p-2.5 rounded-lg ${
                       f.premium ? "bg-gold/10" : f.color === "text-accent" ? "bg-accent/10" : "bg-primary/10"
                     }`}>
-                      <f.icon size={24} className={f.color} />
+                      <f.icon size={22} className={f.color} />
                     </div>
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-bold text-card-foreground">{f.title}</h3>
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <h3 className="font-bold text-card-foreground text-sm">{f.title}</h3>
                         {f.premium && (
-                          <span className="text-[10px] font-bold uppercase bg-gold/20 text-gold px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold uppercase bg-gold/15 text-gold px-2 py-0.5 rounded">
                             Premium
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
                     </div>
                   </div>
                 </div>
@@ -162,9 +155,9 @@ const Index = () => {
             ))}
           </div>
 
-          <ScrollAnimate className="text-center mt-14">
+          <ScrollAnimate className="text-center mt-12">
             <Link to="/features">
-              <Button variant="cta-outline" size="lg" className="text-base">
+              <Button variant="cta-outline" size="lg">
                 See All 35+ Modules <ArrowRight size={16} />
               </Button>
             </Link>
@@ -173,22 +166,17 @@ const Index = () => {
       </section>
 
       {/* ─── VIDEO SECTION ─── */}
-      <section className="hero-gradient py-24 lg:py-32">
+      <section className="hero-gradient py-20 lg:py-24">
         <div className="container mx-auto px-4 lg:px-8">
-          <ScrollAnimate className="text-center mb-14">
-            <h2 className="text-3xl lg:text-5xl font-extrabold text-white mb-4">See MediLink in Action</h2>
-            <p className="text-white/60 max-w-xl mx-auto text-lg">Watch how MediLink HMIS transforms hospital operations across Kenya.</p>
+          <ScrollAnimate className="text-center mb-12">
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-white mb-3">See MediLink in Action</h2>
+            <p className="text-white/55 max-w-xl mx-auto">Watch how MediLink HMIS transforms hospital operations across Kenya.</p>
           </ScrollAnimate>
           <ScrollAnimate>
-            <div className="relative glass-card p-3 rounded-3xl max-w-4xl mx-auto group">
-              <video className="w-full rounded-2xl" controls poster="">
+            <div className="relative glass-card p-2 rounded-lg max-w-4xl mx-auto group">
+              <video className="w-full rounded-md" controls poster="">
                 <source src="/videos/medilink-hmis.mp4" type="video/mp4" />
               </video>
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity">
-                <div className="w-20 h-20 rounded-full bg-accent/90 flex items-center justify-center shadow-2xl shadow-accent/40">
-                  <Play size={32} className="text-white ml-1" fill="white" />
-                </div>
-              </div>
             </div>
           </ScrollAnimate>
         </div>
@@ -196,30 +184,30 @@ const Index = () => {
 
       <KenyaStripe />
 
-      {/* ─── TESTIMONIALS (unique to Home) ─── */}
-      <section className="section-light py-24 lg:py-32">
+      {/* ─── TESTIMONIALS ─── */}
+      <section className="section-light py-20 lg:py-24">
         <div className="container mx-auto px-4 lg:px-8">
-          <ScrollAnimate className="text-center mb-16">
-            <h2 className="text-3xl lg:text-5xl font-extrabold text-foreground mb-4">
+          <ScrollAnimate className="text-center mb-14">
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-foreground mb-3">
               Trusted by Healthcare Leaders
             </h2>
-            <p className="text-muted-foreground max-w-xl mx-auto text-lg">
+            <p className="text-muted-foreground max-w-xl mx-auto">
               Hear from hospital administrators and doctors who chose MediLink HMIS.
             </p>
           </ScrollAnimate>
 
-          <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {testimonials.map((t, i) => (
-              <ScrollAnimate key={t.name} delay={i * 120}>
-                <div className="bg-card rounded-2xl border border-border p-8 card-hover h-full flex flex-col relative overflow-hidden">
+              <ScrollAnimate key={t.name} delay={i * 100}>
+                <div className="bg-card rounded-lg border border-border p-7 card-hover h-full flex flex-col relative overflow-hidden">
                   <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[hsl(0,0%,0%)] via-[hsl(0,100%,37%)] to-[hsl(145,100%,25%)]" />
-                  <div className="flex gap-1 mb-5">
+                  <div className="flex gap-0.5 mb-4">
                     {[...Array(5)].map((_, j) => (
-                      <Star key={j} size={16} className="text-gold fill-gold" />
+                      <Star key={j} size={14} className="text-gold fill-gold" />
                     ))}
                   </div>
-                  <p className="text-muted-foreground italic leading-relaxed flex-1 mb-6">"{t.quote}"</p>
-                  <div className="border-t border-border pt-5">
+                  <p className="text-muted-foreground italic text-sm leading-relaxed flex-1 mb-5">"{t.quote}"</p>
+                  <div className="border-t border-border pt-4">
                     <p className="font-bold text-card-foreground text-sm">{t.name}</p>
                     <p className="text-xs text-muted-foreground">{t.role}</p>
                   </div>
@@ -231,25 +219,24 @@ const Index = () => {
       </section>
 
       {/* ─── CTA ─── */}
-      <section className="relative py-24 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-[hsl(215,67%,10%)] via-[hsl(209,100%,20%)] to-[hsl(145,100%,20%)]" />
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMSIgZmlsbD0icmdiYSgyNTUsMjU1LDI1NSwwLjAzKSIvPjwvc3ZnPg==')] opacity-50" />
+      <section className="relative py-20 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-[hsl(215,67%,10%)] to-[hsl(209,100%,15%)]" />
         <div className="container mx-auto px-4 text-center relative z-10">
           <ScrollAnimate>
-            <h2 className="text-3xl lg:text-5xl font-extrabold text-white mb-6">
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-white mb-4">
               Ready to Transform Your Hospital?
             </h2>
-            <p className="text-white/60 mb-10 max-w-lg mx-auto text-lg">
+            <p className="text-white/55 mb-8 max-w-lg mx-auto">
               Join 500+ facilities already using MediLink HMIS. Get started with a free demo today.
             </p>
-            <div className="flex flex-wrap justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-3">
               <Link to="/contact">
-                <Button variant="hero-primary" size="lg" className="text-base px-8 py-6 shadow-lg shadow-accent/25">
-                  Request Free Demo <ArrowRight size={18} />
+                <Button variant="hero-primary" size="lg">
+                  Request Free Demo <ArrowRight size={16} />
                 </Button>
               </Link>
               <Link to="/about">
-                <Button variant="hero-secondary" size="lg" className="text-base px-8 py-6">
+                <Button variant="hero-secondary" size="lg">
                   Learn Our Story
                 </Button>
               </Link>

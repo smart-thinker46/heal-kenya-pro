@@ -3,19 +3,39 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
-import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2, Clock, Headphones } from "lucide-react";
+import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2, Clock, Headphones, Loader2 } from "lucide-react";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
-import medicHero from "@/assets/medic-hero.png";
+import { supabase } from "@/integrations/supabase/client";
 
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "", hospital: "", email: "", phone: "", message: "",
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    setError("");
+    try {
+      const { error: dbError } = await supabase
+        .from("demo_requests")
+        .insert({
+          name: form.name.trim(),
+          hospital: form.hospital.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim() || null,
+          message: form.message.trim() || null,
+        });
+      if (dbError) throw dbError;
+      setSubmitted(true);
+    } catch (err: any) {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -23,22 +43,18 @@ const Contact = () => {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative pt-32 pb-24 overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={medicHero} alt="" className="w-full h-full object-cover object-top" aria-hidden="true" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(215,67%,10%)] via-[hsl(215,67%,10%)]/90 to-[hsl(209,100%,36%)]/30" />
-        </div>
+      <section className="hero-gradient pt-28 pb-16">
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-2xl">
-            <div className="animate-fade-up inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-5 py-2 mb-6">
+            <div className="animate-fade-up inline-flex items-center gap-2 bg-white/8 border border-white/12 rounded-md px-4 py-1.5 mb-5">
               <KenyaBadge />
               <span className="text-white/80 text-sm">Based in Nairobi, Kenya</span>
             </div>
-            <h1 className="animate-fade-up animate-fade-up-delay-1 text-4xl lg:text-6xl font-extrabold text-white mb-6 leading-tight">
+            <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4 leading-tight">
               Let's Transform{" "}
               <span className="text-accent">Your Hospital</span>
             </h1>
-            <p className="animate-fade-up animate-fade-up-delay-2 text-white/60 max-w-xl text-lg leading-relaxed">
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
               See MediLink HMIS in action. Our team in Nairobi is ready to show you how we can transform your hospital.
             </p>
           </div>
@@ -157,8 +173,10 @@ const Contact = () => {
                         placeholder="Tell us about your hospital and what you need..."
                       />
                     </div>
-                    <Button type="submit" variant="cta" size="lg" className="w-full">
-                      <Send size={16} /> Request Demo
+                    {error && <p className="text-destructive text-sm">{error}</p>}
+                    <Button type="submit" variant="cta" size="lg" className="w-full" disabled={loading}>
+                      {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                      {loading ? "Submitting..." : "Request Demo"}
                     </Button>
                   </form>
                 </div>
