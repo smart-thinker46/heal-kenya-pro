@@ -89,36 +89,33 @@ const Index = () => {
               </div>
             </div>
 
-            {/* Hero Image with Glass Card */}
-            <div className="relative animate-fade-up animate-fade-up-delay-3">
-              <div className="glass-card p-2 rounded-2xl">
-                <img
-                  src={medicHero}
-                  alt="Kenyan healthcare professional using MediLink HMIS"
-                  className="rounded-xl w-full object-cover max-h-[500px]"
-                />
-              </div>
-              {/* Floating stat card */}
-              <div className="absolute -bottom-4 -left-4 glass-card px-5 py-3 animate-float">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                    <Heart size={20} className="text-accent" />
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-lg">1M+</p>
-                    <p className="text-white/60 text-xs">Patients Managed</p>
-                  </div>
+            {/* Floating stat cards */}
+            <div className="relative animate-fade-up animate-fade-up-delay-3 flex flex-col gap-6">
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center">
+                  <Heart size={24} className="text-accent" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">1M+</p>
+                  <p className="text-white/60 text-sm">Patients Managed</p>
                 </div>
               </div>
-              <div className="absolute -top-4 -right-4 glass-card px-5 py-3 animate-float" style={{ animationDelay: "1s" }}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Shield size={20} className="text-primary-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-lg">99.98%</p>
-                    <p className="text-white/60 text-xs">Uptime</p>
-                  </div>
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
+                  <Shield size={24} className="text-primary-foreground" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">99.98%</p>
+                  <p className="text-white/60 text-sm">Platform Uptime</p>
+                </div>
+              </div>
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-gold/20 flex items-center justify-center">
+                  <Activity size={24} className="text-gold" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">500+</p>
+                  <p className="text-white/60 text-sm">Facilities Nationwide</p>
                 </div>
               </div>
             </div>

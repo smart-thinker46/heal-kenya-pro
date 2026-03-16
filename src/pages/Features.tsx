@@ -52,8 +52,12 @@ const Features = () => {
       <Navbar />
 
       {/* Hero */}
-      <section className="hero-gradient pt-32 pb-20">
-        <div className="container mx-auto px-4 lg:px-8 text-center">
+      <section className="relative pt-32 pb-20 overflow-hidden">
+        <div className="absolute inset-0">
+          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[hsl(0,0%,0%)]/85 via-[hsl(209,100%,36%)]/75 to-[hsl(145,100%,25%)]/60" />
+        </div>
+        <div className="container mx-auto px-4 lg:px-8 text-center relative z-10">
           <div className="animate-fade-up">
             <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-4 py-1.5 mb-6">
               <Star size={14} className="text-gold" />

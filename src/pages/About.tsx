@@ -25,8 +25,12 @@ const About = () => {
     <div className="min-h-screen">
       <Navbar />
 
-      <section className="hero-gradient pt-32 pb-20">
-        <div className="container mx-auto px-4 text-center">
+      <section className="relative pt-32 pb-20 overflow-hidden">
+        <div className="absolute inset-0">
+          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-[hsl(0,0%,0%)]/85 via-[hsl(0,100%,37%)]/50 to-[hsl(145,100%,25%)]/60" />
+        </div>
+        <div className="container mx-auto px-4 text-center relative z-10">
           <h1 className="animate-fade-up text-4xl lg:text-5xl font-extrabold text-white mb-4">
             Built in Kenya, for Kenya's Healthcare Future
           </h1>
