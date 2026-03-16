@@ -1,6 +1,6 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import medicHero from "@/assets/medic-hero.png";
+
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
