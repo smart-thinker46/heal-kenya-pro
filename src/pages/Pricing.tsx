@@ -4,6 +4,7 @@ import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Star, ArrowRight, X } from "lucide-react";
+import medicHero from "@/assets/medic-hero.png";
 
 const plans = [
   {
