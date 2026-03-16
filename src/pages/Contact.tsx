@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2 } from "lucide-react";
+import medicHero from "@/assets/medic-hero.png";
 
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
