@@ -34,19 +34,20 @@ const Index = () => {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="hero-gradient relative min-h-screen flex items-center overflow-hidden">
-        {/* Animated background elements */}
+      <section className="relative min-h-screen flex items-center overflow-hidden">
+        {/* Background medic image */}
+        <div className="absolute inset-0">
+          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[hsl(215,67%,15%)]/90 via-[hsl(209,100%,36%)]/75 to-[hsl(145,100%,25%)]/70" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[hsl(0,0%,0%)]/60 to-transparent" />
+        </div>
+        {/* Animated accents */}
         <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" />
+          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/10 rounded-full blur-3xl animate-float" />
           <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-float" style={{ animationDelay: "1.5s" }} />
-          {/* Heartbeat line */}
           <svg className="absolute bottom-20 left-0 w-full h-20 opacity-10" viewBox="0 0 1200 80">
-            <polyline
-              fill="none"
-              stroke="hsl(145 100% 39%)"
-              strokeWidth="2"
-              points="0,40 200,40 240,40 260,10 280,70 300,40 340,40 600,40 640,40 660,10 680,70 700,40 740,40 1000,40 1040,40 1060,10 1080,70 1100,40 1200,40"
-            />
+            <polyline fill="none" stroke="hsl(145 100% 39%)" strokeWidth="2"
+              points="0,40 200,40 240,40 260,10 280,70 300,40 340,40 600,40 640,40 660,10 680,70 700,40 740,40 1000,40 1040,40 1060,10 1080,70 1100,40 1200,40" />
           </svg>
         </div>
 
@@ -88,36 +89,33 @@ const Index = () => {
               </div>
             </div>
 
-            {/* Hero Image with Glass Card */}
-            <div className="relative animate-fade-up animate-fade-up-delay-3">
-              <div className="glass-card p-2 rounded-2xl">
-                <img
-                  src={medicHero}
-                  alt="Kenyan healthcare professional using MediLink HMIS"
-                  className="rounded-xl w-full object-cover max-h-[500px]"
-                />
-              </div>
-              {/* Floating stat card */}
-              <div className="absolute -bottom-4 -left-4 glass-card px-5 py-3 animate-float">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                    <Heart size={20} className="text-accent" />
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-lg">1M+</p>
-                    <p className="text-white/60 text-xs">Patients Managed</p>
-                  </div>
+            {/* Floating stat cards */}
+            <div className="relative animate-fade-up animate-fade-up-delay-3 flex flex-col gap-6">
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center">
+                  <Heart size={24} className="text-accent" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">1M+</p>
+                  <p className="text-white/60 text-sm">Patients Managed</p>
                 </div>
               </div>
-              <div className="absolute -top-4 -right-4 glass-card px-5 py-3 animate-float" style={{ animationDelay: "1s" }}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Shield size={20} className="text-primary-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-lg">99.98%</p>
-                    <p className="text-white/60 text-xs">Uptime</p>
-                  </div>
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
+                  <Shield size={24} className="text-primary-foreground" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">99.98%</p>
+                  <p className="text-white/60 text-sm">Platform Uptime</p>
+                </div>
+              </div>
+              <div className="glass-card px-6 py-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-gold/20 flex items-center justify-center">
+                  <Activity size={24} className="text-gold" />
+                </div>
+                <div>
+                  <p className="text-white font-bold text-2xl">500+</p>
+                  <p className="text-white/60 text-sm">Facilities Nationwide</p>
                 </div>
               </div>
             </div>

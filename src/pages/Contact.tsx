@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
 import { MapPin, Phone, Mail, Linkedin, Twitter, Send, CheckCircle2 } from "lucide-react";
+import medicHero from "@/assets/medic-hero.png";
 
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
@@ -20,8 +21,12 @@ const Contact = () => {
     <div className="min-h-screen">
       <Navbar />
 
-      <section className="hero-gradient pt-32 pb-20">
-        <div className="container mx-auto px-4 text-center">
+      <section className="relative pt-32 pb-20 overflow-hidden">
+        <div className="absolute inset-0">
+          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-l from-[hsl(209,100%,36%)]/85 via-[hsl(0,0%,0%)]/75 to-[hsl(145,100%,25%)]/70" />
+        </div>
+        <div className="container mx-auto px-4 text-center relative z-10">
           <h1 className="animate-fade-up text-4xl lg:text-5xl font-extrabold text-white mb-4">
             Request a Demo
           </h1>
