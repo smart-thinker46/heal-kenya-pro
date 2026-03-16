@@ -34,19 +34,20 @@ const Index = () => {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="hero-gradient relative min-h-screen flex items-center overflow-hidden">
-        {/* Animated background elements */}
+      <section className="relative min-h-screen flex items-center overflow-hidden">
+        {/* Background medic image */}
+        <div className="absolute inset-0">
+          <img src={medicHero} alt="" className="w-full h-full object-cover" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[hsl(215,67%,15%)]/90 via-[hsl(209,100%,36%)]/75 to-[hsl(145,100%,25%)]/70" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[hsl(0,0%,0%)]/60 to-transparent" />
+        </div>
+        {/* Animated accents */}
         <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" />
+          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/10 rounded-full blur-3xl animate-float" />
           <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-float" style={{ animationDelay: "1.5s" }} />
-          {/* Heartbeat line */}
           <svg className="absolute bottom-20 left-0 w-full h-20 opacity-10" viewBox="0 0 1200 80">
-            <polyline
-              fill="none"
-              stroke="hsl(145 100% 39%)"
-              strokeWidth="2"
-              points="0,40 200,40 240,40 260,10 280,70 300,40 340,40 600,40 640,40 660,10 680,70 700,40 740,40 1000,40 1040,40 1060,10 1080,70 1100,40 1200,40"
-            />
+            <polyline fill="none" stroke="hsl(145 100% 39%)" strokeWidth="2"
+              points="0,40 200,40 240,40 260,10 280,70 300,40 340,40 600,40 640,40 660,10 680,70 700,40 740,40 1000,40 1040,40 1060,10 1080,70 1100,40 1200,40" />
           </svg>
         </div>
 
