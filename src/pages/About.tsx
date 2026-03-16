@@ -52,7 +52,11 @@ const About = () => {
             </p>
           </div>
         </div>
-      </section>
+
+      <KenyaStripe />
+
+      {/* Stats */}
+      <section className="bg-card border-b border-border py-14">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             {stats.map((s) => (
