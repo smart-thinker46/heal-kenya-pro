@@ -34,15 +34,16 @@
     --input: 214 32% 91%;
     --ring: 209 100% 36%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    --gold: 51 100% 50%;
-    --gold-foreground: 215 25% 12%;
+    --gold: 25 100% 50%;
+    --gold-foreground: 0 0% 100%;
 
     --kenya-red: 0 100% 37%;
     --kenya-black: 0 0% 0%;
     --kenya-green: 145 100% 25%;
 
+    --navbar: 215 50% 8%;
     --hero-dark-start: 215 67% 15%;
     --hero-dark-end: 210 100% 12%;
 
@@ -88,6 +89,7 @@
     --input: 215 40% 18%;
     --ring: 209 100% 45%;
 
+    --navbar: 215 60% 5%;
     --hero-dark-start: 215 67% 10%;
     --hero-dark-end: 210 100% 7%;
 
@@ -116,7 +118,7 @@
 
 @layer components {
   .glass-card {
-    @apply bg-white/[0.08] backdrop-blur-xl border border-white/[0.15] rounded-xl;
+    @apply bg-white/[0.08] backdrop-blur-xl border border-white/[0.15] rounded-lg;
   }
 
   .dark .glass-card {
@@ -124,7 +126,11 @@
   }
 
   .hero-gradient {
-    background: linear-gradient(135deg, hsl(215 67% 15%), hsl(210 100% 12%));
+    background: linear-gradient(160deg, hsl(215 67% 15%), hsl(210 100% 12%));
+  }
+
+  .navbar-solid {
+    background: hsl(var(--navbar));
   }
 
   .section-light {
@@ -136,11 +142,11 @@
   }
 
   .gold-glow {
-    box-shadow: 0 0 30px hsl(51 100% 50% / 0.2), 0 0 60px hsl(51 100% 50% / 0.1);
+    box-shadow: 0 0 30px hsl(25 100% 50% / 0.2), 0 0 60px hsl(25 100% 50% / 0.1);
   }
 
   .card-hover {
-    @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-xl;
+    @apply transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg;
   }
 
   .kenya-stripe {
@@ -149,7 +155,7 @@
   }
 
   .animate-fade-up {
-    animation: fadeUp 0.6s ease-out forwards;
+    animation: fadeUp 0.5s ease-out forwards;
     opacity: 0;
   }
 
@@ -162,7 +168,7 @@
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
