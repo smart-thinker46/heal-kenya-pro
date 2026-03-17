@@ -93,18 +93,13 @@ const Index = () => {
             </div>
 
             {/* Right: medic image */}
-            <div className="relative animate-fade-up animate-fade-up-delay-3 hidden lg:block">
-              <div className="relative">
-                <img
-                  src={medicHero}
-                  alt="Kenyan healthcare professional using MediLink HMIS"
-                  className="w-full max-w-md mx-auto rounded-lg object-cover object-top shadow-2xl shadow-black/30"
-                  style={{ maxHeight: "520px" }}
-                />
-                {/* Decorative border accent */}
-                <div className="absolute -bottom-2 -right-2 w-full h-full border-2 border-accent/30 rounded-lg -z-10" />
-                <div className="absolute -top-2 -left-2 w-full h-full border-2 border-primary/20 rounded-lg -z-10" />
-              </div>
+            <div className="relative animate-fade-up animate-fade-up-delay-3 hidden lg:flex items-end justify-center">
+              <img
+                src={medicHero}
+                alt="Kenyan healthcare professional using MediLink HMIS"
+                className="w-full max-w-sm mx-auto object-contain drop-shadow-2xl"
+                style={{ maxHeight: "500px" }}
+              />
             </div>
           </div>
         </div>

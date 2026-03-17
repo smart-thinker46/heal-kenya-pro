@@ -50,7 +50,7 @@ const Footer = () => {
             <div className="flex flex-col gap-2">
               <Link to="/about" className="text-white/70 hover:text-accent text-sm transition-colors">About Us</Link>
               <a href="#" className="text-white/70 hover:text-accent text-sm transition-colors">Careers</a>
-              <a href="#" className="text-white/70 hover:text-accent text-sm transition-colors">Blog</a>
+              <Link to="/blog" className="text-white/70 hover:text-accent text-sm transition-colors">Blog</Link>
               <a href="#" className="text-white/70 hover:text-accent text-sm transition-colors">Partners</a>
               <Link to="/contact" className="text-white/70 hover:text-accent text-sm transition-colors">Contact</Link>
             </div>
