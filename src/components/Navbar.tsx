@@ -120,7 +120,9 @@ const Navbar = () => {
               <button onClick={() => setDark(!dark)} className="p-2 rounded-md hover:bg-muted">
                 {dark ? <Sun size={18} /> : <Moon size={18} />}
               </button>
-              <Button variant="ghost" size="sm">Login</Button>
+              <Link to="/auth">
+                <Button variant="ghost" size="sm">Login</Button>
+              </Link>
               <Link to="/contact">
                 <Button variant="cta" size="sm">Request Demo</Button>
               </Link>
