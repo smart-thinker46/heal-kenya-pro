@@ -78,9 +78,11 @@ const Navbar = () => {
               >
                 {dark ? <Sun size={18} /> : <Moon size={18} />}
               </button>
-              <Button variant="ghost" size="sm" className={scrolled ? "" : "text-white hover:bg-white/10"}>
-                Login
-              </Button>
+              <Link to="/auth">
+                <Button variant="ghost" size="sm" className={scrolled ? "" : "text-white hover:bg-white/10"}>
+                  Login
+                </Button>
+              </Link>
               <Link to="/contact">
                 <Button variant="cta" size="sm">
                   Request Demo
