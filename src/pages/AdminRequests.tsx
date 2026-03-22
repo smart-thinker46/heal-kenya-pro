@@ -1,0 +1,486 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import AdminShell from "@/components/AdminShell";
+import { api } from "@/lib/api";
+import { getSession } from "@/lib/auth";
+import { isAdminUser } from "@/utils/admin";
+import { Button } from "@/components/ui/button";
+import { CheckCircle2, Loader2, Search, XCircle, Clock, MessageSquare, Code2 } from "lucide-react";
+
+type DemoRequest = {
+  id: string;
+  name: string;
+  hospital: string;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string | null;
+  admin_note: string | null;
+};
+
+type DeveloperRequest = {
+  id: string;
+  name: string;
+  email: string;
+  organization: string;
+  role: string | null;
+  use_case: string | null;
+  integration_type: string | null;
+  expected_volume: string | null;
+  timeline: string | null;
+  status: string;
+  created_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+  approval_note: string | null;
+  key_status: string;
+  key_ref: string | null;
+  key_issued_at: string | null;
+};
+
+export default function AdminRequests() {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"all" | "pending" | "approved" | "declined">("pending");
+  const [items, setItems] = useState<DemoRequest[]>([]);
+  const [devStatus, setDevStatus] = useState<"all" | "new" | "reviewing" | "approved" | "declined">("new");
+  const [devItems, setDevItems] = useState<DeveloperRequest[]>([]);
+  const [adminUserId, setAdminUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const session = getSession();
+    if (!session?.user) {
+      navigate("/auth");
+      return;
+    }
+    if (!isAdminUser(session.user)) {
+      navigate("/");
+      return;
+    }
+    setAdminUserId(session.user.id);
+    setReady(true);
+  }, [navigate]);
+
+  const fetchRequests = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [demo, dev] = await Promise.all([
+        api.get<DemoRequest[]>(`/admin/demo-requests?status=${status}`),
+        api.get<DeveloperRequest[]>(`/admin/developer-requests?status=${devStatus}`),
+      ]);
+      setItems(demo || []);
+      setDevItems(dev || []);
+    } catch {
+      setError("Unable to load requests right now.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+    fetchRequests();
+  }, [ready, status, devStatus]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return items;
+    return items.filter((r) => {
+      return (
+        r.email.toLowerCase().includes(s) ||
+        r.name.toLowerCase().includes(s) ||
+        r.hospital.toLowerCase().includes(s) ||
+        String(r.phone || "").toLowerCase().includes(s) ||
+        String(r.message || "").toLowerCase().includes(s)
+      );
+    });
+  }, [items, q]);
+
+  const filteredDev = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return devItems;
+    return devItems.filter((r) => {
+      return (
+        r.email.toLowerCase().includes(s) ||
+        r.name.toLowerCase().includes(s) ||
+        r.organization.toLowerCase().includes(s) ||
+        String(r.role || "").toLowerCase().includes(s) ||
+        String(r.use_case || "").toLowerCase().includes(s) ||
+        String(r.integration_type || "").toLowerCase().includes(s)
+      );
+    });
+  }, [devItems, q]);
+
+  const setRequestStatus = async (id: string, next: "approved" | "declined" | "pending") => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/admin/demo-requests/${id}`, { status: next });
+      fetchRequests();
+    } catch {
+      setError("Unable to update request.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setDevStatusValue = async (id: string, next: "new" | "reviewing" | "approved" | "declined") => {
+    setSaving(true);
+    setError(null);
+    try {
+      const payload: Record<string, any> = { status: next };
+      if (next === "approved") {
+        payload.approved_at = new Date().toISOString();
+        payload.approved_by = adminUserId;
+      }
+      if (next === "declined") {
+        payload.approved_at = null;
+        payload.approved_by = null;
+        payload.key_status = "not_issued";
+        payload.key_ref = null;
+        payload.key_issued_at = null;
+      }
+      await api.patch(`/admin/developer-requests/${id}`, payload);
+      fetchRequests();
+    } catch {
+      setError("Unable to update developer request.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addApprovalNote = async (req: DeveloperRequest) => {
+    const note = prompt("Approval note (optional):", req.approval_note || "") ?? null;
+    if (note === null) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/admin/developer-requests/${req.id}`, { approval_note: note.trim() || null });
+      fetchRequests();
+    } catch {
+      setError("Unable to save approval note.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const issueKey = async (req: DeveloperRequest) => {
+    const ref = prompt("API key reference or label (optional):", req.key_ref || "") ?? null;
+    if (ref === null) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/admin/developer-requests/${req.id}`, {
+        key_status: "issued",
+        key_ref: ref.trim() || null,
+        key_issued_at: new Date().toISOString(),
+      });
+      fetchRequests();
+    } catch {
+      setError("Unable to mark API key as issued.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revokeKey = async (req: DeveloperRequest) => {
+    if (!confirm("Revoke API key for this request?")) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/admin/developer-requests/${req.id}`, { key_status: "revoked" });
+      fetchRequests();
+    } catch {
+      setError("Unable to revoke API key.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addNote = async (req: DemoRequest) => {
+    const note = prompt("Admin note (optional):", req.admin_note || "") ?? null;
+    if (note === null) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/admin/demo-requests/${req.id}`, { admin_note: note.trim() || null });
+      fetchRequests();
+    } catch {
+      setError("Unable to save note.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const badge = (s: string) => {
+    const v = String(s || "").toLowerCase();
+    if (v === "approved") return "bg-accent/15 text-accent";
+    if (v === "declined") return "bg-destructive/10 text-destructive";
+    return "bg-muted text-muted-foreground";
+  };
+
+  const devBadge = (s: string) => {
+    const v = String(s || "").toLowerCase();
+    if (v === "approved") return "bg-accent/15 text-accent";
+    if (v === "declined") return "bg-destructive/10 text-destructive";
+    if (v === "reviewing") return "bg-primary/10 text-primary";
+    return "bg-muted text-muted-foreground";
+  };
+
+  return (
+    <AdminShell
+      title="Requests"
+      subtitle="Manage demo requests and developer access requests."
+      actions={
+        <Button variant="cta-outline" size="sm" onClick={fetchRequests} disabled={loading || saving}>
+          {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+          Refresh
+        </Button>
+      }
+    >
+      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <div className="relative w-full sm:w-96">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="w-full bg-background border border-input rounded-xl pl-10 pr-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder="Search requests..."
+              />
+            </div>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as any)}
+              className="bg-background border border-input rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="declined">Declined</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+        </div>
+
+        {error ? <p className="text-destructive text-sm mt-4">{error}</p> : null}
+
+        <div className="mt-6 space-y-3">
+          {loading ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Loader2 size={18} className="animate-spin inline-block mr-2" />
+              Loading requests...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">No requests found.</div>
+          ) : (
+            filtered.map((r) => (
+              <div key={r.id} className="rounded-2xl border border-border bg-background p-6">
+                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <p className="font-extrabold text-foreground">{r.name}</p>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${badge(r.status)}`}>
+                        {r.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {r.hospital} • {r.email} {r.phone ? `• ${r.phone}` : ""}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      <Clock size={12} className="inline-block mr-1" />
+                      {new Date(r.created_at).toLocaleString("en-KE")}
+                      {r.updated_at ? ` • Updated ${new Date(r.updated_at).toLocaleString("en-KE")}` : ""}
+                    </p>
+                    {r.message ? (
+                      <p className="text-sm text-foreground/80 mt-4 whitespace-pre-wrap">{r.message}</p>
+                    ) : null}
+                    {r.admin_note ? (
+                      <p className="text-xs text-muted-foreground mt-4">
+                        <MessageSquare size={12} className="inline-block mr-1" />
+                        Note: {r.admin_note}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <Button variant="outline" size="sm" onClick={() => addNote(r)} disabled={saving}>
+                      Add Note
+                    </Button>
+                    <Button
+                      variant="cta-outline"
+                      size="sm"
+                      onClick={() => setRequestStatus(r.id, "pending")}
+                      disabled={saving}
+                    >
+                      Pending
+                    </Button>
+                    <Button
+                      variant="cta"
+                      size="sm"
+                      onClick={() => setRequestStatus(r.id, "approved")}
+                      disabled={saving}
+                    >
+                      <CheckCircle2 size={16} /> Approve
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setRequestStatus(r.id, "declined")}
+                      disabled={saving}
+                    >
+                      <XCircle size={16} /> Decline
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm mt-8">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-primary/10">
+              <Code2 size={16} className="text-primary" />
+            </div>
+            <div>
+              <p className="font-extrabold text-foreground">Developer Requests</p>
+              <p className="text-xs text-muted-foreground">Access requests from the Developers Portal.</p>
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <select
+              value={devStatus}
+              onChange={(e) => setDevStatus(e.target.value as any)}
+              className="bg-background border border-input rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="new">New</option>
+              <option value="reviewing">Reviewing</option>
+              <option value="approved">Approved</option>
+              <option value="declined">Declined</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+        </div>
+
+        {error ? <p className="text-destructive text-sm mt-4">{error}</p> : null}
+
+        <div className="mt-6 space-y-3">
+          {loading ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Loader2 size={18} className="animate-spin inline-block mr-2" />
+              Loading developer requests...
+            </div>
+          ) : filteredDev.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">No developer requests found.</div>
+          ) : (
+            filteredDev.map((r) => (
+              <div key={r.id} className="rounded-2xl border border-border bg-background p-6">
+                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <p className="font-extrabold text-foreground">{r.name}</p>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${devBadge(r.status)}`}>
+                        {r.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {r.organization} • {r.email} {r.role ? `• ${r.role}` : ""}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {r.approved_at ? `Approved ${new Date(r.approved_at).toLocaleString("en-KE")}` : "Not approved yet"}{" "}
+                      • API Key: {r.key_status}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      <Clock size={12} className="inline-block mr-1" />
+                      {new Date(r.created_at).toLocaleString("en-KE")}
+                    </p>
+                    {r.integration_type ? (
+                      <p className="text-sm text-foreground/80 mt-3">
+                        Integration: <span className="font-semibold">{r.integration_type}</span>
+                      </p>
+                    ) : null}
+                    {r.expected_volume ? (
+                      <p className="text-sm text-foreground/80 mt-1">Volume: {r.expected_volume}</p>
+                    ) : null}
+                    {r.timeline ? (
+                      <p className="text-sm text-foreground/80 mt-1">Timeline: {r.timeline}</p>
+                    ) : null}
+                    {r.use_case ? (
+                      <p className="text-sm text-foreground/80 mt-4 whitespace-pre-wrap">{r.use_case}</p>
+                    ) : null}
+                    {r.approval_note ? (
+                      <p className="text-xs text-muted-foreground mt-3">
+                        <MessageSquare size={12} className="inline-block mr-1" />
+                        Approval note: {r.approval_note}
+                      </p>
+                    ) : null}
+                    {r.key_ref ? (
+                      <p className="text-xs text-muted-foreground mt-1">Key ref: {r.key_ref}</p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <Button variant="outline" size="sm" onClick={() => addApprovalNote(r)} disabled={saving}>
+                      Add Note
+                    </Button>
+                    <Button
+                      variant="cta-outline"
+                      size="sm"
+                      onClick={() => setDevStatusValue(r.id, "reviewing")}
+                      disabled={saving}
+                    >
+                      Reviewing
+                    </Button>
+                    <Button
+                      variant="cta"
+                      size="sm"
+                      onClick={() => setDevStatusValue(r.id, "approved")}
+                      disabled={saving}
+                    >
+                      <CheckCircle2 size={16} /> Approve
+                    </Button>
+                    <Button
+                      variant="cta-outline"
+                      size="sm"
+                      onClick={() => issueKey(r)}
+                      disabled={saving || r.status !== "approved"}
+                      title={r.status !== "approved" ? "Approve the organization first" : "Mark API key as issued"}
+                    >
+                      Issue Key
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => revokeKey(r)}
+                      disabled={saving || r.key_status !== "issued"}
+                    >
+                      Revoke Key
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setDevStatusValue(r.id, "declined")}
+                      disabled={saving}
+                    >
+                      <XCircle size={16} /> Decline
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </AdminShell>
+  );
+}

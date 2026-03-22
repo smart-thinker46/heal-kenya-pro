@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
 import KenyaFlag from "@/components/KenyaFlag";
+import SEO from "@/components/SEO";
+import AnimatedTagline from "@/components/AnimatedTagline";
 import {
   Users, BarChart3, Shield, Brain, Video, Activity,
   Pill, Calendar, FileText, Heart, Stethoscope, Building2,
@@ -85,6 +87,10 @@ const ModuleCard = ({ icon: Icon, title, desc, tier }: { icon: any; title: strin
 const Features = () => {
   return (
     <div className="min-h-screen">
+      <SEO
+        title="Features"
+        description="MediLink HMIS modules and MediLink App capabilities: EMR, appointments, analytics, pharmacy, telemedicine, and secure workflows."
+      />
       <Navbar />
 
       {/* Hero */}
@@ -101,6 +107,9 @@ const Features = () => {
               Comprehensive Hospital{" "}
               <span className="text-accent">Modules</span>
             </h1>
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/70 font-semibold mb-3">
+              <AnimatedTagline>Connected care for Kenya</AnimatedTagline>
+            </p>
             <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
               Every department. Every workflow. One unified platform built specifically for Kenyan healthcare.
             </p>

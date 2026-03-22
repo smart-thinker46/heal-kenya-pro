@@ -3,9 +3,11 @@ import { useParams, Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { KenyaStripe } from "@/components/KenyaFlag";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Calendar, User, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SEO from "@/components/SEO";
+import AnimatedTagline from "@/components/AnimatedTagline";
 
 interface BlogPost {
   id: string;
@@ -26,14 +28,19 @@ const BlogPostPage = () => {
 
   useEffect(() => {
     const fetchPost = async () => {
-      const { data } = await supabase
-        .from("blog_posts")
-        .select("*")
-        .eq("slug", slug)
-        .eq("published", true)
-        .maybeSingle();
-      setPost(data as BlogPost | null);
-      setLoading(false);
+      if (!slug) {
+        setPost(null);
+        setLoading(false);
+        return;
+      }
+      try {
+        const data = await api.get<BlogPost>(`/blog/${slug}`);
+        setPost(data || null);
+      } catch {
+        setPost(null);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchPost();
   }, [slug]);
@@ -77,6 +84,12 @@ const BlogPostPage = () => {
 
   return (
     <div className="min-h-screen">
+      <SEO
+        title={post?.title || "Blog"}
+        description={post?.excerpt || "Read the latest updates from MediLink Kenya."}
+        image={post?.cover_image_url && post.cover_image_url.startsWith("http") ? post.cover_image_url : undefined}
+        type="article"
+      />
       <Navbar />
 
       <section className="hero-gradient pt-28 pb-12">
@@ -87,6 +100,9 @@ const BlogPostPage = () => {
           <h1 className="text-3xl lg:text-4xl font-extrabold text-white mb-4 leading-tight">
             {post.title}
           </h1>
+          <p className="text-white/70 font-semibold mb-3">
+            <AnimatedTagline>Connected care for Kenya</AnimatedTagline>
+          </p>
           <div className="flex items-center gap-4 text-white/50 text-sm">
             <span className="flex items-center gap-1">
               <User size={14} /> {post.author_name}

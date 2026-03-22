@@ -7,31 +7,39 @@ import { Building2, Users, HeartPulse, Globe, Target, Award, ArrowRight, MapPin,
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
 import KenyaFlag from "@/components/KenyaFlag";
 import medicHero from "@/assets/medic-hero.png";
+import { useMarketingSettings } from "@/context/MarketingSettingsContext";
+import SEO from "@/components/SEO";
+import AnimatedTagline from "@/components/AnimatedTagline";
 
 const stats = [
-  { value: "500+", label: "Facilities Trust Us" },
-  { value: "1M+", label: "Patients Managed" },
-  { value: "99.98%", label: "Platform Uptime" },
-  { value: "47", label: "Counties Covered" },
+  { value: "Built in Kenya", label: "Designed for local workflows" },
+  { value: "Security-first", label: "RBAC + audit trails" },
+  { value: "App + HMIS", label: "Connected care stack" },
+  { value: "Support", label: "Fast response team" },
 ];
 
 const values = [
   { icon: Target, title: "Mission", desc: "To digitize and elevate healthcare delivery in Kenya through intelligent, secure, and accessible hospital management technology." },
   { icon: HeartPulse, title: "Patient First", desc: "Every feature we build starts with the question: how does this improve patient outcomes and experience?" },
-  { icon: Globe, title: "Local Expertise", desc: "We understand Kenyan healthcare — from NHIF/SHA workflows to county hospital challenges. Our team lives and works here." },
-  { icon: Award, title: "Excellence", desc: "We hold ourselves to global standards — HIPAA compliance, HL7 FHIR interoperability, and enterprise-grade security." },
+  { icon: Globe, title: "Local Expertise", desc: "We understand Kenyan healthcare - from NHIF/SHA workflows to county hospital challenges. Our team lives and works here." },
+  { icon: Award, title: "Excellence", desc: "We hold ourselves to high standards: interoperability, reliability, and enterprise-grade security." },
 ];
 
 const team = [
-  { name: "Dr. Peter Mwangi", role: "Founder & CEO", desc: "15+ years in health IT across East Africa" },
-  { name: "Grace Achieng", role: "CTO", desc: "Former engineer at leading healthtech companies" },
-  { name: "David Kiprop", role: "Head of Product", desc: "Designed systems for county hospitals across Kenya" },
-  { name: "Sarah Njeri", role: "Head of Customer Success", desc: "10+ years in hospital administration" },
+  { name: "Clinical Leadership", role: "Healthcare", desc: "Grounding product decisions in real clinical workflows" },
+  { name: "Engineering", role: "Platform", desc: "Building secure, reliable systems for production healthcare" },
+  { name: "Product", role: "Experience", desc: "Designing for patients, providers, and facilities" },
+  { name: "Customer Success", role: "Support", desc: "Onboarding, training, and responsive issue resolution" },
 ];
 
 const About = () => {
+  const { effective } = useMarketingSettings();
   return (
     <div className="min-h-screen">
+      <SEO
+        title="About"
+        description="Learn about MediLink Kenya: a healthcare technology team building the MediLink App and MediLink HMIS for secure, connected care."
+      />
       <Navbar />
 
       {/* Hero */}
@@ -47,8 +55,11 @@ const About = () => {
               <span className="text-accent">for Kenya's</span>{" "}
               Healthcare Future
             </h1>
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/70 font-semibold mb-3">
+              <AnimatedTagline>Connected care for Kenya</AnimatedTagline>
+            </p>
             <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
-              Proudly developed in Nairobi to solve real challenges in Kenyan hospitals — by a team that understands local healthcare inside and out.
+              Proudly developed in Nairobi to solve real challenges in Kenyan hospitals - by a team that understands local healthcare inside and out.
             </p>
           </div>
         </div>
@@ -62,7 +73,7 @@ const About = () => {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             {stats.map((s) => (
               <ScrollAnimate key={s.label}>
-                <p className="text-3xl lg:text-5xl font-extrabold text-primary">{s.value}</p>
+                <p className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-primary leading-tight">{s.value}</p>
                 <p className="text-sm text-muted-foreground mt-2">{s.label}</p>
               </ScrollAnimate>
             ))}
@@ -89,16 +100,62 @@ const About = () => {
               <h2 className="text-3xl lg:text-4xl font-extrabold text-foreground mb-6">Our Story</h2>
               <div className="space-y-5 text-muted-foreground leading-relaxed">
                 <p>
-                  MediLink HMIS was born from a simple observation: Kenyan hospitals deserve world-class technology that understands local realities. Too many facilities were stuck between expensive imported systems that didn't fit and basic tools that couldn't scale.
+                  MediLink was born from a simple observation: Kenyan healthcare needs world-class technology that understands local realities. Too many facilities were stuck between expensive imported systems that didn't fit and basic tools that couldn't scale.
                 </p>
                 <p>
-                  Founded in Nairobi, our team of healthcare professionals, engineers, and data scientists set out to build something different — a comprehensive, intelligent, and affordable HMIS that speaks the language of Kenyan healthcare.
+                  Founded in Nairobi, our team set out to build something different: a connected care stack where the MediLink App and MediLink HMIS work together.
                 </p>
                 <p>
-                  Today, MediLink powers over 500 facilities across 47 counties, managing millions of patient encounters and helping hospitals operate more efficiently, more securely, and more compassionately.
+                  Today, MediLink helps facilities operate more efficiently, more securely, and more compassionately, while giving patients a simpler way to access care.
                 </p>
               </div>
             </ScrollAnimate>
+          </div>
+        </div>
+      </section>
+
+      {/* Organization Officials */}
+      <section className="py-24 bg-card border-y border-border">
+        <div className="container mx-auto px-4 lg:px-8">
+          <ScrollAnimate className="text-center mb-14">
+            <h2 className="text-3xl lg:text-4xl font-extrabold text-foreground mb-4">Organization Officials</h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Public leadership profiles for MediLink Kenya.
+            </p>
+          </ScrollAnimate>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {effective.officials.map((o, i) => (
+              <ScrollAnimate key={o.id} delay={i * 100}>
+                <div className="bg-background rounded-2xl border border-border p-7 card-hover relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[hsl(0,0%,0%)] via-[hsl(0,100%,37%)] to-[hsl(145,100%,25%)]" />
+                  <div className="rounded-2xl overflow-hidden border border-border bg-muted/40">
+                    <div className="aspect-[4/3] w-full flex items-center justify-center bg-gradient-to-br from-muted via-background to-muted/50">
+                      {o.imageUrl ? (
+                        <img
+                          src={o.imageUrl}
+                          alt={o.name}
+                          className="w-full h-full object-contain p-3"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                          No image
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <h3 className="text-lg font-extrabold text-card-foreground leading-tight">{o.name}</h3>
+                    <p className="text-sm text-accent font-semibold mt-1">{o.position}</p>
+                    {o.bio ? (
+                      <p className="text-sm text-muted-foreground mt-3 leading-relaxed">{o.bio}</p>
+                    ) : null}
+                  </div>
+                </div>
+              </ScrollAnimate>
+            ))}
           </div>
         </div>
       </section>
@@ -162,7 +219,7 @@ const About = () => {
             <KenyaFlag size="md" className="mx-auto mb-6" />
             <h2 className="text-3xl lg:text-4xl font-extrabold text-white mb-6">Join Our Mission</h2>
             <p className="text-white/60 mb-10 max-w-lg mx-auto text-lg">
-              Whether you're a hospital administrator, a healthcare innovator, or a technology partner — let's build the future of Kenyan healthcare together.
+              Whether you're a hospital administrator, a healthcare innovator, or a technology partner - let's build the future of Kenyan healthcare together.
             </p>
             <Link to="/contact">
               <Button variant="hero-primary" size="lg" className="text-base px-8 py-6 shadow-lg shadow-accent/25">

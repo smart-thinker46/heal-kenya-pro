@@ -41,11 +41,32 @@ export const KenyaStripe = ({ className = "" }: { className?: string }) => (
 );
 
 /** Small circular Kenya colors badge */
-export const KenyaBadge = ({ className = "" }: { className?: string }) => (
+export const KenyaBadge = ({
+  className = "",
+  animated = false,
+}: {
+  className?: string;
+  animated?: boolean;
+}) => (
   <div className={`inline-flex items-center gap-1.5 ${className}`}>
-    <div className="w-2.5 h-2.5 rounded-full bg-[hsl(0,0%,0%)]" />
-    <div className="w-2.5 h-2.5 rounded-full bg-[hsl(0,100%,37%)]" />
-    <div className="w-2.5 h-2.5 rounded-full bg-[hsl(145,100%,25%)]" />
+    <div
+      className={[
+        "w-2.5 h-2.5 rounded-full bg-[hsl(0,0%,0%)]",
+        animated ? "kenya-badge-dot kenya-badge-dot--1" : "",
+      ].join(" ")}
+    />
+    <div
+      className={[
+        "w-2.5 h-2.5 rounded-full bg-[hsl(0,100%,37%)]",
+        animated ? "kenya-badge-dot kenya-badge-dot--2" : "",
+      ].join(" ")}
+    />
+    <div
+      className={[
+        "w-2.5 h-2.5 rounded-full bg-[hsl(145,100%,25%)]",
+        animated ? "kenya-badge-dot kenya-badge-dot--3" : "",
+      ].join(" ")}
+    />
   </div>
 );
 

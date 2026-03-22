@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -113,6 +113,19 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    overflow-x: hidden;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer base {
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
   }
 }
 
@@ -147,11 +160,27 @@
 
   .card-hover {
     @apply transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg;
+    transform: translateZ(0);
   }
 
   .kenya-stripe {
     background: linear-gradient(90deg, hsl(0 0% 0%) 33%, hsl(0 100% 37%) 33% 66%, hsl(145 100% 25%) 66%);
     height: 3px;
+  }
+
+  .kenya-badge-dot {
+    animation: kenyaDotPulse 1.35s cubic-bezier(0.2, 0.9, 0.2, 1) infinite;
+    will-change: transform, filter, opacity;
+  }
+
+  .kenya-badge-dot--1 { animation-delay: 0ms; }
+  .kenya-badge-dot--2 { animation-delay: 140ms; }
+  .kenya-badge-dot--3 { animation-delay: 280ms; }
+
+  .kenya-badge-text-anim {
+    display: inline-block;
+    animation: kenyaBadgeTextIn 420ms ease-out both;
+    will-change: transform, opacity;
   }
 
   .animate-fade-up {
@@ -163,12 +192,126 @@
   .animate-fade-up-delay-2 { animation-delay: 0.2s; }
   .animate-fade-up-delay-3 { animation-delay: 0.3s; }
   .animate-fade-up-delay-4 { animation-delay: 0.4s; }
+
+  .hero-title-enter {
+    animation: heroTitleIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .hero-btn-enter {
+    animation: heroBtnIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .hero-btn-enter-delay {
+    animation-delay: 0.35s;
+  }
+
+  .float-slow { animation: floatSoft 7.2s ease-in-out infinite; }
+  .float-medium { animation: floatSoft 5.4s ease-in-out infinite; }
+  .float-delay-1 { animation-delay: 0.6s; }
+  .float-delay-2 { animation-delay: 1.2s; }
+
+  .hero-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(42px);
+    opacity: 0.35;
+    animation: orbFloat 18s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .hero-orb--1 {
+    width: 420px;
+    height: 420px;
+    top: -120px;
+    right: -140px;
+    background: radial-gradient(circle, hsl(209 100% 50% / 0.55), transparent 70%);
+  }
+  .hero-orb--2 {
+    width: 320px;
+    height: 320px;
+    bottom: -140px;
+    left: -120px;
+    background: radial-gradient(circle, hsl(145 100% 39% / 0.45), transparent 70%);
+    animation-delay: -6s;
+  }
+
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    top: -60%;
+    left: -40%;
+    width: 40%;
+    height: 220%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: translateX(-160%) rotate(12deg);
+    animation: shineSweep 6.5s ease-in-out infinite;
+    opacity: 0;
+  }
+  .btn-glow {
+    box-shadow: 0 14px 36px hsl(209 100% 36% / 0.35);
+  }
+
+  .animated-tagline {
+    display: inline-block;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    background: linear-gradient(
+      90deg,
+      hsl(0 0% 100% / 0.65),
+      hsl(145 100% 39% / 0.95),
+      hsl(0 100% 37% / 0.85),
+      hsl(0 0% 100% / 0.65)
+    );
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: taglineShine 6.5s ease-in-out infinite;
+    will-change: background-position;
+  }
 }
 
 @keyframes fadeUp {
   from {
     opacity: 0;
     transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kenyaDotPulse {
+  0% {
+    opacity: 0.75;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+    box-shadow: 0 0 0 hsl(0 0% 100% / 0);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.18);
+    filter: brightness(1.25);
+    box-shadow: 0 0 10px hsl(0 0% 100% / 0.08);
+  }
+  100% {
+    opacity: 0.75;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+    box-shadow: 0 0 0 hsl(0 0% 100% / 0);
+  }
+}
+
+@keyframes kenyaBadgeTextIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -184,4 +327,54 @@
 @keyframes heartbeat-line {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
+}
+
+@keyframes floatSoft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(20px, -20px) scale(1.06); }
+}
+
+@keyframes shineSweep {
+  0%, 70% { transform: translateX(-160%) rotate(12deg); opacity: 0; }
+  85% { opacity: 0.9; }
+  100% { transform: translateX(260%) rotate(12deg); opacity: 0; }
+}
+
+@keyframes heroTitleIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes heroBtnIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes taglineShine {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kenya-badge-dot,
+  .kenya-badge-text-anim,
+  .float-slow,
+  .float-medium,
+  .hero-orb,
+  .btn-shine::after,
+  .animate-fade-up,
+  .hero-title-enter,
+  .hero-btn-enter,
+  .animated-tagline {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

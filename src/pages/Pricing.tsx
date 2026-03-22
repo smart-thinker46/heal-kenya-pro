@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Star, ArrowRight, X, HelpCircle } from "lucide-react";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
+import SEO from "@/components/SEO";
+import AnimatedTagline from "@/components/AnimatedTagline";
 
 
 const plans = [
@@ -77,6 +79,10 @@ const faqs = [
 const Pricing = () => {
   return (
     <div className="min-h-screen">
+      <SEO
+        title="Pricing"
+        description="Flexible pricing for MediLink HMIS and MediLink App. Choose a plan that fits your facility size and workflow needs."
+      />
       <Navbar />
 
       {/* Hero */}
@@ -87,11 +93,14 @@ const Pricing = () => {
             <span className="text-white/80 text-sm">Affordable for Kenyan Hospitals</span>
           </div>
           <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4">
-            Simple, Transparent{" "}
+            HMIS{" "}
             <span className="text-gold">Pricing</span>
           </h1>
+          <p className="animate-fade-up animate-fade-up-delay-2 text-white/70 font-semibold mb-2">
+            <AnimatedTagline>Connected care for Kenya</AnimatedTagline>
+          </p>
           <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl mx-auto">
-            No hidden fees. No long-term contracts. Plans for every hospital size.
+            No hidden fees. Plans for clinics, hospitals, and networks.
           </p>
         </div>
       </section>
@@ -147,7 +156,7 @@ const Pricing = () => {
 
           <ScrollAnimate className="text-center mt-12">
             <p className="text-muted-foreground">
-              Need a custom plan? <Link to="/contact" className="text-primary font-semibold hover:underline">Talk to our team</Link>
+              Need a custom plan or app onboarding? <Link to="/contact" className="text-primary font-semibold hover:underline">Talk to our team</Link>
             </p>
           </ScrollAnimate>
         </div>

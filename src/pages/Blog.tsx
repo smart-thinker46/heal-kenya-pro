@@ -4,8 +4,10 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Calendar, User, ArrowRight, BookOpen } from "lucide-react";
+import SEO from "@/components/SEO";
+import AnimatedTagline from "@/components/AnimatedTagline";
 
 interface BlogPost {
   id: string;
@@ -25,19 +27,24 @@ const Blog = () => {
 
   useEffect(() => {
     const fetchPosts = async () => {
-      const { data } = await supabase
-        .from("blog_posts")
-        .select("*")
-        .eq("published", true)
-        .order("published_at", { ascending: false });
-      setPosts((data as BlogPost[]) || []);
-      setLoading(false);
+      try {
+        const data = await api.get<BlogPost[]>("/blog");
+        setPosts(data || []);
+      } catch {
+        setPosts([]);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchPosts();
   }, []);
 
   return (
     <div className="min-h-screen">
+      <SEO
+        title="Blog"
+        description="Updates and insights from MediLink Kenya on connected care, HMIS, and healthcare operations."
+      />
       <Navbar />
 
       {/* Hero */}
@@ -51,6 +58,9 @@ const Blog = () => {
             <h1 className="animate-fade-up animate-fade-up-delay-1 text-3xl lg:text-5xl font-extrabold text-white mb-4 leading-tight">
               MediLink <span className="text-accent">Blog</span>
             </h1>
+            <p className="animate-fade-up animate-fade-up-delay-2 text-white/70 font-semibold mb-3">
+              <AnimatedTagline>Connected care for Kenya</AnimatedTagline>
+            </p>
             <p className="animate-fade-up animate-fade-up-delay-2 text-white/55 max-w-xl leading-relaxed">
               Stay updated with the latest in healthcare technology, product updates, and insights from the Kenyan healthcare ecosystem.
             </p>
