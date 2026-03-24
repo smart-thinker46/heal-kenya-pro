@@ -12,6 +12,7 @@
     "seed:auth": "node scripts/seed-auth-users.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "server": "node server/index.js",
+    "start": "node server/index.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },

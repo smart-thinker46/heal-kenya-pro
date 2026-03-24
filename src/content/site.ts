@@ -14,6 +14,7 @@ export const LINKS = {
   products: "/products",
   app: "/products#app",
   hmis: "/products#hmis",
+  hmisDesktop: "/products#hmis-desktop",
   hmisModules: "/features",
   pricing: "/pricing",
   demo: "/contact",
@@ -21,10 +22,12 @@ export const LINKS = {
   // Replace these when you have official store links.
   appAndroid: "#",
   appIos: "#",
+
+  // Default fallback for desktop installers (admin can override in website settings).
+  desktopRelease: "https://github.com/smart-thinker46/MedilinkD/releases/latest",
 };
 
 export const SOCIALS = {
   linkedin: "#",
   twitter: "#",
 };
-

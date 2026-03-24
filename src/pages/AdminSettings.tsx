@@ -41,6 +41,14 @@ const AdminSettings = () => {
     social_links: effective.socialLinks as MarketingSocialLink[],
     app_android_url: effective.appAndroidUrl,
     app_ios_url: effective.appIosUrl,
+    desktop_release_page_url: effective.desktopDownloads.releasePageUrl,
+    desktop_windows_setup_exe_url: effective.desktopDownloads.windowsSetupExeUrl,
+    desktop_windows_msi_url: effective.desktopDownloads.windowsMsiUrl,
+    desktop_macos_dmg_url: effective.desktopDownloads.macosDmgUrl,
+    desktop_linux_appimage_url: effective.desktopDownloads.linuxAppImageUrl,
+    desktop_linux_deb_url: effective.desktopDownloads.linuxDebUrl,
+    desktop_linux_rpm_url: effective.desktopDownloads.linuxRpmUrl,
+    desktop_updater_latest_json_url: effective.desktopDownloads.updaterLatestJsonUrl,
     map_location_label: effective.mapLocationLabel,
     map_embed_url: effective.mapEmbedUrl,
   });
@@ -71,6 +79,11 @@ const AdminSettings = () => {
     // When settings change, refresh defaults in the form (without losing in-progress edits if user started typing).
     // This will only run on first load for most sessions.
     if (!settings) return;
+    const desktopRaw = (settings as any).desktop_downloads;
+    const desktop =
+      desktopRaw && typeof desktopRaw === "object" && !Array.isArray(desktopRaw) ? desktopRaw : null;
+    const desktopField = (key: string, fallback: string) =>
+      typeof desktop?.[key] === "string" ? String(desktop[key]) : fallback;
     setForm((prev) => ({
       ...prev,
       hero_badge_text: settings.hero_badge_text ?? prev.hero_badge_text,
@@ -92,6 +105,23 @@ const AdminSettings = () => {
         : prev.social_links,
       app_android_url: (settings as any).app_android_url ?? prev.app_android_url,
       app_ios_url: (settings as any).app_ios_url ?? prev.app_ios_url,
+      desktop_release_page_url: desktopField("release_page_url", prev.desktop_release_page_url),
+      desktop_windows_setup_exe_url: desktopField(
+        "windows_setup_exe_url",
+        prev.desktop_windows_setup_exe_url,
+      ),
+      desktop_windows_msi_url: desktopField("windows_msi_url", prev.desktop_windows_msi_url),
+      desktop_macos_dmg_url: desktopField("macos_dmg_url", prev.desktop_macos_dmg_url),
+      desktop_linux_appimage_url: desktopField(
+        "linux_appimage_url",
+        prev.desktop_linux_appimage_url,
+      ),
+      desktop_linux_deb_url: desktopField("linux_deb_url", prev.desktop_linux_deb_url),
+      desktop_linux_rpm_url: desktopField("linux_rpm_url", prev.desktop_linux_rpm_url),
+      desktop_updater_latest_json_url: desktopField(
+        "updater_latest_json_url",
+        prev.desktop_updater_latest_json_url,
+      ),
       map_location_label: (settings as any).map_location_label ?? prev.map_location_label,
       map_embed_url: (settings as any).map_embed_url ?? prev.map_embed_url,
     }));
@@ -132,6 +162,20 @@ const AdminSettings = () => {
         }))
         .filter((s) => s.id && s.platform && s.label && s.url);
 
+      const desktopDownloadsRaw = {
+        release_page_url: form.desktop_release_page_url.trim(),
+        windows_setup_exe_url: form.desktop_windows_setup_exe_url.trim(),
+        windows_msi_url: form.desktop_windows_msi_url.trim(),
+        macos_dmg_url: form.desktop_macos_dmg_url.trim(),
+        linux_appimage_url: form.desktop_linux_appimage_url.trim(),
+        linux_deb_url: form.desktop_linux_deb_url.trim(),
+        linux_rpm_url: form.desktop_linux_rpm_url.trim(),
+        updater_latest_json_url: form.desktop_updater_latest_json_url.trim(),
+      };
+      const desktop_downloads = Object.fromEntries(
+        Object.entries(desktopDownloadsRaw).filter(([, v]) => Boolean(String(v || "").trim())),
+      );
+
       await upsert({
         hero_badge_text: form.hero_badge_text.trim() || null,
         hero_title: form.hero_title.trim() || null,
@@ -146,6 +190,7 @@ const AdminSettings = () => {
         social_links: socialLinks,
         app_android_url: form.app_android_url.trim() || null,
         app_ios_url: form.app_ios_url.trim() || null,
+        desktop_downloads: Object.keys(desktop_downloads).length ? desktop_downloads : null,
         map_location_label: form.map_location_label.trim() || null,
         map_embed_url: form.map_embed_url.trim() || null,
       });
@@ -351,6 +396,108 @@ const AdminSettings = () => {
             <p className="text-xs text-muted-foreground mt-3">
               Leave blank to hide a button. Tip: always use a full URL starting with{" "}
               <span className="font-mono">https://</span>.
+            </p>
+          </div>
+        </ScrollAnimate>
+      </div>
+
+      <div className="mt-10">
+        <ScrollAnimate>
+          <div className="bg-card rounded-2xl border border-border p-8 shadow-xl">
+            <h2 className="text-xl font-extrabold text-primary mb-1">HMIS Desktop Downloads</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              Used in the HMIS download section. Tip: GitHub supports stable links like{" "}
+              <span className="font-mono">.../releases/latest/download/&lt;filename&gt;</span>.
+            </p>
+
+            <div className="grid lg:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Release page URL</label>
+                <input
+                  value={form.desktop_release_page_url}
+                  onChange={(e) => setForm({ ...form, desktop_release_page_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Windows (setup.exe)</label>
+                <input
+                  value={form.desktop_windows_setup_exe_url}
+                  onChange={(e) => setForm({ ...form, desktop_windows_setup_exe_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS_x64-setup.exe"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Windows (msi)</label>
+                <input
+                  value={form.desktop_windows_msi_url}
+                  onChange={(e) => setForm({ ...form, desktop_windows_msi_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS_x64_en-US.msi"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">macOS (dmg)</label>
+                <input
+                  value={form.desktop_macos_dmg_url}
+                  onChange={(e) => setForm({ ...form, desktop_macos_dmg_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS_aarch64.dmg"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Linux (AppImage)</label>
+                <input
+                  value={form.desktop_linux_appimage_url}
+                  onChange={(e) => setForm({ ...form, desktop_linux_appimage_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS_amd64.AppImage"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Linux (deb)</label>
+                <input
+                  value={form.desktop_linux_deb_url}
+                  onChange={(e) => setForm({ ...form, desktop_linux_deb_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS_amd64.deb"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Linux (rpm)</label>
+                <input
+                  value={form.desktop_linux_rpm_url}
+                  onChange={(e) => setForm({ ...form, desktop_linux_rpm_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/Medilink.HMIS-0.1.3-1.x86_64.rpm"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-card-foreground mb-1.5 block">Updater (latest.json)</label>
+                <input
+                  value={form.desktop_updater_latest_json_url}
+                  onChange={(e) => setForm({ ...form, desktop_updater_latest_json_url: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  placeholder="https://github.com/<owner>/<repo>/releases/latest/download/latest.json"
+                />
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground mt-3">
+              Leave blank to hide a specific format. The website will fall back to the release page if needed.
             </p>
           </div>
         </ScrollAnimate>

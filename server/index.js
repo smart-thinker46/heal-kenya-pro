@@ -1,6 +1,9 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { pool } from "./db.js";
 import { authMiddleware, hashPassword, requireAdmin, signToken, verifyPassword } from "./auth.js";
 
@@ -143,6 +146,121 @@ const parseTimeOfDay = (value) => {
   if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
   return { hours, minutes };
+};
+
+const getIntaSendKeys = () => {
+  const publicKey = String(
+    process.env.INTASEND_PUBLISHABLE_KEY ||
+      process.env.INTASEND_PUBLIC_KEY ||
+      process.env.INTASEND_PUB_KEY ||
+      "",
+  ).trim();
+  const secretKey = String(
+    process.env.INTASEND_SECRET_KEY ||
+      process.env.INTASEND_PRIVATE_KEY ||
+      process.env.INTASEND_SECRET ||
+      "",
+  ).trim();
+  return { publicKey, secretKey };
+};
+
+const getIntaSendBaseUrl = () => {
+  const configured = String(process.env.INTASEND_BASE_URL || "").trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  const { publicKey } = getIntaSendKeys();
+  if (/_live_/i.test(publicKey)) return "https://payment.intasend.com";
+  return "https://sandbox.intasend.com";
+};
+
+const getIntaSendCheckoutEndpoint = () => {
+  const raw = String(process.env.INTASEND_CHECKOUT_ENDPOINT || "/api/v1/checkout/");
+  return raw.startsWith("/") ? raw : `/${raw}`;
+};
+
+const normalizePhone = (phone) => {
+  const raw = String(phone || "").trim();
+  if (!raw) return "";
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("254") && digits.length === 12) return digits;
+  if (digits.startsWith("0") && digits.length === 10) return `254${digits.slice(1)}`;
+  if (digits.length >= 10 && digits.length <= 15) return digits;
+  return "";
+};
+
+const extractIntaSendStatus = (body) =>
+  body?.state ||
+  body?.status ||
+  body?.invoice?.state ||
+  body?.invoice?.status ||
+  body?.data?.state ||
+  body?.data?.status ||
+  "";
+
+const extractIntaSendRef = (body) =>
+  body?.api_ref ||
+  body?.invoice?.api_ref ||
+  body?.data?.api_ref ||
+  body?.reference ||
+  body?.invoice_id ||
+  body?.invoice?.invoice_id ||
+  "";
+
+const isPaidStatus = (status) => {
+  const value = String(status || "").toUpperCase();
+  return value === "PAID" || value === "SUCCESS" || value === "COMPLETE" || value === "COMPLETED";
+};
+
+const createIntaSendCheckout = async ({ amount, currency, email, phone, apiRef, description }) => {
+  const { publicKey } = getIntaSendKeys();
+  if (!publicKey) {
+    throw new Error("IntaSend is not configured. Set INTASEND_PUBLISHABLE_KEY.");
+  }
+  const baseUrl = getIntaSendBaseUrl();
+  const endpoint = getIntaSendCheckoutEndpoint();
+  const redirectUrl = String(process.env.INTASEND_REDIRECT_URL || "").trim();
+  const callbackUrl = String(process.env.INTASEND_CALLBACK_URL || "").trim();
+
+  const requestBody = {
+    public_key: publicKey,
+    amount: Number(amount || 0),
+    currency: String(currency || "KES").toUpperCase(),
+    api_ref: apiRef,
+    comment: description || "MediLink HMIS License",
+  };
+
+  if (email) requestBody.email = email;
+  const normalizedPhone = normalizePhone(phone);
+  if (normalizedPhone) requestBody.phone_number = normalizedPhone;
+  if (redirectUrl) requestBody.redirect_url = redirectUrl;
+  if (callbackUrl) requestBody.callback_url = callbackUrl;
+
+  const response = await fetch(`${baseUrl}${endpoint}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-IntaSend-Public-API-Key": publicKey,
+    },
+    body: JSON.stringify(requestBody),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      data?.message || data?.detail || data?.error || "Failed to initialize IntaSend checkout.";
+    throw new Error(message);
+  }
+
+  const checkoutUrl =
+    data?.url ||
+    data?.checkout_url ||
+    data?.invoice?.url ||
+    data?.invoice_url ||
+    data?.data?.url ||
+    null;
+  const invoiceId =
+    data?.invoice?.invoice_id || data?.invoice_id || data?.checkout_id || data?.id || null;
+
+  return { checkoutUrl, invoiceId, raw: data };
 };
 
 const computeNextRunAt = ({ frequency, timeOfDay, dayOfWeek, dayOfMonth, fromDate }) => {
@@ -408,6 +526,187 @@ app.post("/api/developer-requests", authMiddleware, async (req, res) => {
   res.json({ id: insert.rows[0].id });
 });
 
+app.post("/api/license-requests", authMiddleware, async (req, res) => {
+  const {
+    organization,
+    facility_size,
+    contact_name,
+    contact_email,
+    contact_phone,
+    request_type,
+    plan_name,
+    modules,
+  } = req.body || {};
+
+  if (!organization) {
+    res.status(400).json({ message: "Organization is required." });
+    return;
+  }
+
+  const user = await pool.query(
+    `SELECT id, email, first_name, last_name FROM site_users WHERE id = $1`,
+    [req.user.id],
+  );
+  if (!user.rows.length) {
+    res.status(404).json({ message: "User not found." });
+    return;
+  }
+
+  const userRow = user.rows[0];
+  const fallbackName = [userRow.first_name, userRow.last_name].filter(Boolean).join(" ").trim();
+  const normalizedType =
+    request_type === "plan" || request_type === "modules" ? request_type : "modules";
+
+  const rawModules = Array.isArray(modules) ? modules : [];
+  const sanitizedModules = rawModules
+    .filter((item) => item && typeof item === "object")
+    .map((item) => ({
+      id: String(item.id || "").slice(0, 64),
+      name: String(item.name || "").slice(0, 120),
+      price: Number(item.price || 0),
+    }))
+    .filter((item) => item.name);
+
+  if (normalizedType === "modules" && sanitizedModules.length === 0) {
+    res.status(400).json({ message: "Select at least one module." });
+    return;
+  }
+
+  const moduleCount = sanitizedModules.length;
+  const estimatedTotal = sanitizedModules.reduce(
+    (sum, item) => sum + (Number.isFinite(item.price) ? item.price : 0),
+    0,
+  );
+
+  const insert = await pool.query(
+    `INSERT INTO license_requests
+      (user_id, organization, facility_size, contact_name, contact_email, contact_phone,
+       request_type, plan_name, modules, module_count, estimated_total, status, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, 'submitted', NOW())
+     RETURNING id`,
+    [
+      req.user.id,
+      String(organization).trim(),
+      facility_size ? String(facility_size).trim() : null,
+      (contact_name || fallbackName || "Facility Admin").trim(),
+      (contact_email || userRow.email || "").trim(),
+      contact_phone ? String(contact_phone).trim() : null,
+      normalizedType,
+      plan_name ? String(plan_name).trim() : null,
+      sanitizedModules.length ? JSON.stringify(sanitizedModules) : null,
+      moduleCount || null,
+      estimatedTotal || null,
+    ],
+  );
+
+  res.json({ id: insert.rows[0].id });
+});
+
+app.get("/api/license-requests/me", authMiddleware, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT *
+     FROM license_requests
+     WHERE user_id = $1
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [req.user.id],
+  );
+  res.json(rows[0] || null);
+});
+
+app.post("/api/payments/intasend/checkout", authMiddleware, async (req, res) => {
+  const { license_request_id } = req.body || {};
+  if (!license_request_id) {
+    res.status(400).json({ message: "license_request_id is required." });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT *
+     FROM license_requests
+     WHERE id = $1 AND user_id = $2
+     LIMIT 1`,
+    [license_request_id, req.user.id],
+  );
+  if (!rows.length) {
+    res.status(404).json({ message: "License request not found." });
+    return;
+  }
+
+  const request = rows[0];
+  const amount = Number(request.estimated_total || 0);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    res.status(400).json({ message: "Invalid request total. Please select modules first." });
+    return;
+  }
+
+  const apiRef = `LIC-${String(request.id).slice(0, 8)}-${Date.now()}`;
+  try {
+    const checkout = await createIntaSendCheckout({
+      amount,
+      currency: "KES",
+      email: request.contact_email,
+      phone: request.contact_phone,
+      apiRef,
+      description: `MediLink HMIS License (${request.organization})`,
+    });
+
+    await pool.query(
+      `UPDATE license_requests
+       SET payment_ref = $1,
+           payment_url = $2,
+           payment_gateway = 'intasend',
+           payment_status = 'initiated',
+           payment_payload = $3::jsonb,
+           status = CASE WHEN status = 'submitted' THEN 'invoice_sent' ELSE status END,
+           updated_at = NOW()
+       WHERE id = $4`,
+      [apiRef, checkout.checkoutUrl, JSON.stringify(checkout.raw || {}), request.id],
+    );
+
+    res.json({
+      checkout_url: checkout.checkoutUrl,
+      invoice_id: checkout.invoiceId,
+      api_ref: apiRef,
+    });
+  } catch (err) {
+    res.status(400).json({ message: err?.message || "Failed to create IntaSend checkout." });
+  }
+});
+
+app.post("/api/payments/intasend/webhook", async (req, res) => {
+  const status = extractIntaSendStatus(req.body);
+  const apiRef = extractIntaSendRef(req.body);
+  if (!apiRef) {
+    res.status(400).json({ message: "Missing api_ref." });
+    return;
+  }
+
+  const paid = isPaidStatus(status);
+  const updates = [];
+  const values = [];
+  let idx = 1;
+  updates.push(`payment_status = $${idx++}`);
+  values.push(String(status || "PENDING"));
+  updates.push(`payment_payload = $${idx++}::jsonb`);
+  values.push(JSON.stringify(req.body || {}));
+  if (paid) {
+    updates.push("status = 'paid'");
+    updates.push("paid_at = NOW()");
+  }
+  updates.push("updated_at = NOW()");
+  values.push(apiRef);
+
+  await pool.query(
+    `UPDATE license_requests
+     SET ${updates.join(", ")}
+     WHERE payment_ref = $${idx}`,
+    values,
+  );
+
+  res.json({ ok: true });
+});
+
 app.get("/api/announcements", authMiddleware, async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, title, body, audience, pinned, created_at
@@ -467,6 +766,9 @@ app.get("/api/admin/overview", authMiddleware, requireAdmin, async (_req, res) =
   const devPending = await pool.query(
     "SELECT COUNT(*)::int AS count FROM developer_requests WHERE status IN ('new','reviewing')",
   );
+  const licensePending = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM license_requests WHERE status IN ('submitted','reviewing','invoice_sent')",
+  );
   const pageViews = await pool.query(
     "SELECT COUNT(*)::int AS count FROM page_events WHERE created_at >= NOW() - INTERVAL '7 days'",
   );
@@ -474,10 +776,59 @@ app.get("/api/admin/overview", authMiddleware, requireAdmin, async (_req, res) =
 
   res.json({
     users: users.rows[0].count,
-    pendingRequests: demoPending.rows[0].count + devPending.rows[0].count,
+    pendingRequests:
+      demoPending.rows[0].count + devPending.rows[0].count + licensePending.rows[0].count,
     pageViews7d: pageViews.rows[0].count,
     blogPosts: blogPosts.rows[0].count,
+    licenseRequestsPending: licensePending.rows[0].count,
   });
+});
+
+app.get("/api/admin/license-requests", authMiddleware, requireAdmin, async (req, res) => {
+  const { status } = req.query || {};
+  const normalized =
+    status && status !== "all"
+      ? String(status).trim().toLowerCase()
+      : null;
+  const allowed = ["submitted", "reviewing", "approved", "declined", "invoice_sent", "paid"];
+  const values = [];
+  let where = "";
+  if (normalized && allowed.includes(normalized)) {
+    where = "WHERE status = $1";
+    values.push(normalized);
+  }
+  const { rows } = await pool.query(
+    `SELECT *
+     FROM license_requests
+     ${where}
+     ORDER BY created_at DESC
+     LIMIT 500`,
+    values,
+  );
+  res.json(rows);
+});
+
+app.patch("/api/admin/license-requests/:id", authMiddleware, requireAdmin, async (req, res) => {
+  const { id } = req.params;
+  const payload = req.body || {};
+  const allowed = ["status", "admin_note"];
+  const updates = [];
+  const values = [];
+  let idx = 1;
+  for (const key of allowed) {
+    if (payload[key] !== undefined) {
+      updates.push(`${key} = $${idx++}`);
+      values.push(payload[key]);
+    }
+  }
+  if (!updates.length) {
+    res.status(400).json({ message: "No updates supplied." });
+    return;
+  }
+  updates.push(`updated_at = NOW()`);
+  values.push(id);
+  await pool.query(`UPDATE license_requests SET ${updates.join(", ")} WHERE id = $${idx}`, values);
+  res.json({ ok: true });
 });
 
 app.get("/api/admin/announcements", authMiddleware, requireAdmin, async (_req, res) => {
@@ -1090,8 +1441,8 @@ app.put("/api/admin/marketing-settings", authMiddleware, requireAdmin, async (re
     `INSERT INTO marketing_settings
       (id, hero_badge_text, hero_title, hero_title_accent, hero_subtitle, hero_description, hero_image_url,
        contact_email, contact_phone, contact_address_lines, officials, social_links, app_android_url, app_ios_url,
-       map_location_label, map_embed_url, updated_at)
-     VALUES (1, $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, NOW())
+       map_location_label, map_embed_url, desktop_downloads, updated_at)
+     VALUES (1, $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, NOW())
      ON CONFLICT (id)
      DO UPDATE SET
        hero_badge_text = EXCLUDED.hero_badge_text,
@@ -1109,6 +1460,7 @@ app.put("/api/admin/marketing-settings", authMiddleware, requireAdmin, async (re
        app_ios_url = EXCLUDED.app_ios_url,
        map_location_label = EXCLUDED.map_location_label,
        map_embed_url = EXCLUDED.map_embed_url,
+       desktop_downloads = EXCLUDED.desktop_downloads,
        updated_at = NOW()
      RETURNING *`,
     [
@@ -1127,10 +1479,24 @@ app.put("/api/admin/marketing-settings", authMiddleware, requireAdmin, async (re
       payload.app_ios_url || null,
       payload.map_location_label || null,
       payload.map_embed_url || null,
+      payload.desktop_downloads || null,
     ],
   );
   res.json(rows[0]);
 });
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distDir = path.resolve(__dirname, "../dist");
+const distIndexHtml = path.join(distDir, "index.html");
+const shouldServeFrontend = String(process.env.SERVE_FRONTEND || "true") !== "false";
+if (shouldServeFrontend && fs.existsSync(distIndexHtml)) {
+  app.use(express.static(distDir));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) return next();
+    res.sendFile(distIndexHtml);
+  });
+}
 
 let recurringRunning = false;
 const runRecurringNotifications = async () => {

@@ -13,7 +13,14 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set. Add it to your .env file.");
 }
 
-const pool = new Pool({ connectionString });
+const ssl =
+  process.env.DATABASE_SSL === "true"
+    ? {
+        rejectUnauthorized: false,
+      }
+    : undefined;
+
+const pool = new Pool({ connectionString, ssl });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

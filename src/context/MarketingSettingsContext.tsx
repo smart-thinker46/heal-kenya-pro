@@ -19,6 +19,17 @@ export type MarketingSocialLink = {
   url: string;
 };
 
+export type DesktopDownloadsConfig = {
+  releasePageUrl: string;
+  windowsSetupExeUrl: string;
+  windowsMsiUrl: string;
+  macosDmgUrl: string;
+  linuxAppImageUrl: string;
+  linuxDebUrl: string;
+  linuxRpmUrl: string;
+  updaterLatestJsonUrl: string;
+};
+
 export type MarketingSettings = {
   id: number;
   hero_badge_text: string | null;
@@ -36,6 +47,7 @@ export type MarketingSettings = {
   app_ios_url: string | null;
   map_location_label: string | null;
   map_embed_url: string | null;
+  desktop_downloads: any | null;
   updated_at: string | null;
 };
 
@@ -57,6 +69,7 @@ type MarketingSettingsContextValue = {
     socialLinks: MarketingSocialLink[];
     appAndroidUrl: string;
     appIosUrl: string;
+    desktopDownloads: DesktopDownloadsConfig;
     mapLocationLabel: string;
     mapEmbedUrl: string;
   };
@@ -160,6 +173,21 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
     return links;
   }, []);
 
+  const normalizeDesktopDownloads = useCallback((raw: any): DesktopDownloadsConfig => {
+    const obj = raw && typeof raw === "object" ? raw : {};
+    const toUrl = (value: any) => String(value ?? "").trim();
+    return {
+      releasePageUrl: toUrl(obj.release_page_url) || LINKS.desktopRelease,
+      windowsSetupExeUrl: toUrl(obj.windows_setup_exe_url),
+      windowsMsiUrl: toUrl(obj.windows_msi_url),
+      macosDmgUrl: toUrl(obj.macos_dmg_url),
+      linuxAppImageUrl: toUrl(obj.linux_appimage_url),
+      linuxDebUrl: toUrl(obj.linux_deb_url),
+      linuxRpmUrl: toUrl(obj.linux_rpm_url),
+      updaterLatestJsonUrl: toUrl(obj.updater_latest_json_url),
+    };
+  }, []);
+
   const effective = useMemo(() => {
     const officialsRaw = (Array.isArray(settings?.officials) ? settings?.officials : []) as any[];
     const officials: MarketingOfficial[] = officialsRaw
@@ -191,6 +219,8 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
       })
       .filter(Boolean) as MarketingSocialLink[];
 
+    const desktopDownloads = normalizeDesktopDownloads((settings as any)?.desktop_downloads);
+
     return {
       heroBadgeText: settings?.hero_badge_text?.trim() || `${SITE.shortName} Kenya: App + HMIS`,
       heroTitle: settings?.hero_title?.trim() || "Transforming Healthcare in Kenya",
@@ -212,12 +242,13 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
       socialLinks: socialLinks.length ? socialLinks : defaultSocialLinks,
       appAndroidUrl: settings?.app_android_url?.trim() || LINKS.appAndroid,
       appIosUrl: settings?.app_ios_url?.trim() || LINKS.appIos,
+      desktopDownloads,
       mapLocationLabel: settings?.map_location_label?.trim() || "Westlands, Nairobi",
       mapEmbedUrl:
         settings?.map_embed_url?.trim() ||
         "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3988.819039735636!2d36.8058!3d-1.2635!2m3!1f0!2f0!3f0!2m3!1i1024!2i768!4f13.1!3m3!1m2!1s0x182f17391a19f7fd%3A0x12345!2sWestlands%2C+Nairobi!5e0!3m2!1sen!2ske!4v1",
     };
-  }, [defaultOfficials, defaultSocialLinks, settings]);
+  }, [defaultOfficials, defaultSocialLinks, normalizeDesktopDownloads, settings]);
 
   const admin = useMemo(() => {
     return {

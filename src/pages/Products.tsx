@@ -19,7 +19,12 @@ import {
   Users,
   Stethoscope,
   Wallet,
+  Apple,
+  Monitor,
+  Terminal,
+  Download,
 } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 const Products = () => {
   const { effective } = useMarketingSettings();
@@ -27,6 +32,11 @@ const Products = () => {
   const iosUrl = (effective.appIosUrl || "").trim();
   const showAndroid = Boolean(androidUrl && androidUrl !== "#");
   const showIos = Boolean(iosUrl && iosUrl !== "#");
+  const desktop = effective.desktopDownloads;
+  const releaseUrl = (desktop.releasePageUrl || "").trim();
+  const windowsPrimary = desktop.windowsSetupExeUrl || desktop.windowsMsiUrl || releaseUrl;
+  const macPrimary = desktop.macosDmgUrl || releaseUrl;
+  const linuxPrimary = desktop.linuxAppImageUrl || desktop.linuxDebUrl || desktop.linuxRpmUrl || releaseUrl;
 
   return (
     <div className="min-h-screen">
@@ -179,6 +189,11 @@ const Products = () => {
                 Request HMIS Demo <ArrowRight size={16} />
               </Button>
             </Link>
+            <a href={LINKS.hmisDesktop} className="inline-flex">
+              <Button variant="cta-outline" size="lg">
+                Download Desktop <Download size={16} />
+              </Button>
+            </a>
             <Link to={LINKS.hmisModules} className="inline-flex">
               <Button variant="cta-outline" size="lg">
                 View HMIS Modules
@@ -188,6 +203,167 @@ const Products = () => {
               <Button variant="ghost" size="lg">See Pricing <ArrowRight size={16} /></Button>
             </Link>
           </ScrollAnimate>
+        </div>
+      </section>
+
+      {/* HMIS Desktop Downloads */}
+      <section id="hmis-desktop" className="section-light py-24 scroll-mt-24">
+        <div className="container mx-auto px-4 lg:px-8">
+          <ScrollAnimate className="mb-10">
+            <h2 className="text-2xl lg:text-4xl font-extrabold text-foreground">
+              Download MediLink HMIS Desktop
+            </h2>
+            <p className="text-muted-foreground max-w-3xl mt-3 leading-relaxed">
+              Install on Windows, macOS, or Linux. Once installed, the app will periodically check for updates and prompt you when a new version is available.
+            </p>
+          </ScrollAnimate>
+
+          <div className="grid lg:grid-cols-3 gap-6">
+            {/* Windows */}
+            <ScrollAnimate>
+              <div className="bg-card rounded-2xl border border-border p-6 card-hover h-full">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="p-3 rounded-xl bg-primary/10 shrink-0">
+                    <Monitor size={20} className="text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-card-foreground">Windows</h3>
+                    <p className="text-sm text-muted-foreground">Installer: setup.exe (recommended) or MSI</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <a href={windowsPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                    <Button variant="cta" size="lg" disabled={!windowsPrimary && !releaseUrl}>
+                      Download <Download size={16} />
+                    </Button>
+                  </a>
+                  {releaseUrl ? (
+                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                      <Button variant="cta-outline" size="lg">All files</Button>
+                    </a>
+                  ) : null}
+                </div>
+
+                <Accordion type="single" collapsible className="mt-5">
+                  <AccordionItem value="win-install">
+                    <AccordionTrigger>Install steps</AccordionTrigger>
+                    <AccordionContent>
+                      <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
+                        <li>Download the installer.</li>
+                        <li>Double click and follow the setup wizard.</li>
+                        <li>Open “Medilink HMIS” from the Start Menu.</li>
+                      </ol>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+            </ScrollAnimate>
+
+            {/* macOS */}
+            <ScrollAnimate delay={100}>
+              <div className="bg-card rounded-2xl border border-border p-6 card-hover h-full">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="p-3 rounded-xl bg-accent/10 shrink-0">
+                    <Apple size={20} className="text-accent" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-card-foreground">macOS</h3>
+                    <p className="text-sm text-muted-foreground">Installer: DMG</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <a href={macPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                    <Button variant="cta" size="lg" disabled={!macPrimary && !releaseUrl}>
+                      Download <Download size={16} />
+                    </Button>
+                  </a>
+                  {releaseUrl ? (
+                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                      <Button variant="cta-outline" size="lg">All files</Button>
+                    </a>
+                  ) : null}
+                </div>
+
+                <Accordion type="single" collapsible className="mt-5">
+                  <AccordionItem value="mac-install">
+                    <AccordionTrigger>Install steps</AccordionTrigger>
+                    <AccordionContent>
+                      <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
+                        <li>Download the DMG and open it.</li>
+                        <li>Drag “Medilink HMIS” into Applications.</li>
+                        <li>Open it from Applications (right click → Open if macOS blocks it).</li>
+                      </ol>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+            </ScrollAnimate>
+
+            {/* Linux */}
+            <ScrollAnimate delay={200}>
+              <div className="bg-card rounded-2xl border border-border p-6 card-hover h-full">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="p-3 rounded-xl bg-primary/10 shrink-0">
+                    <Terminal size={20} className="text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-card-foreground">Linux</h3>
+                    <p className="text-sm text-muted-foreground">AppImage (recommended), DEB, or RPM</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <a href={linuxPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                    <Button variant="cta" size="lg" disabled={!linuxPrimary && !releaseUrl}>
+                      Download <Download size={16} />
+                    </Button>
+                  </a>
+                  {releaseUrl ? (
+                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                      <Button variant="cta-outline" size="lg">All files</Button>
+                    </a>
+                  ) : null}
+                </div>
+
+                <Accordion type="single" collapsible className="mt-5">
+                  <AccordionItem value="linux-install">
+                    <AccordionTrigger>Install commands</AccordionTrigger>
+                    <AccordionContent>
+                      <div className="space-y-3 text-sm text-muted-foreground">
+                        <div>
+                          <p className="font-semibold text-card-foreground mb-1">AppImage</p>
+                          <pre className="bg-background border border-border rounded-xl p-3 overflow-auto text-xs">
+{`curl -L -o medilink-hmis.AppImage "${desktop.linuxAppImageUrl || "<APPIMAGE_URL>"}"
+chmod +x medilink-hmis.AppImage
+./medilink-hmis.AppImage`}
+                          </pre>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-card-foreground mb-1">Debian / Ubuntu (.deb)</p>
+                          <pre className="bg-background border border-border rounded-xl p-3 overflow-auto text-xs">
+{`curl -L -o medilink-hmis.deb "${desktop.linuxDebUrl || "<DEB_URL>"}"
+sudo apt install ./medilink-hmis.deb`}
+                          </pre>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-card-foreground mb-1">Fedora / RHEL (.rpm)</p>
+                          <pre className="bg-background border border-border rounded-xl p-3 overflow-auto text-xs">
+{`curl -L -o medilink-hmis.rpm "${desktop.linuxRpmUrl || "<RPM_URL>"}"
+sudo dnf install ./medilink-hmis.rpm`}
+                          </pre>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          If you don’t have a direct link, open the release page and copy the asset URL.
+                        </p>
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+            </ScrollAnimate>
+          </div>
         </div>
       </section>
 

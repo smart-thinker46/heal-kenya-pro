@@ -1,12 +1,15 @@
+import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ScrollAnimate from "@/components/ScrollAnimate";
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, Star, ArrowRight, X, HelpCircle } from "lucide-react";
 import { KenyaStripe, KenyaBadge } from "@/components/KenyaFlag";
 import SEO from "@/components/SEO";
 import AnimatedTagline from "@/components/AnimatedTagline";
+import { api } from "@/lib/api";
+import { getSession, onAuthChange } from "@/lib/auth";
 
 
 const plans = [
@@ -76,7 +79,187 @@ const faqs = [
   { q: "What payment methods do you accept?", a: "We accept M-Pesa, bank transfer, credit/debit cards, and purchase orders for Enterprise clients." },
 ];
 
+const moduleCatalog = [
+  {
+    id: "registration",
+    name: "Patient Registration",
+    desc: "Fast intake, demographics, and triage workflows.",
+    price: 1200,
+  },
+  {
+    id: "emr",
+    name: "EMR & Clinical Notes",
+    desc: "Structured notes, diagnoses, and history tracking.",
+    price: 1500,
+  },
+  {
+    id: "pharmacy",
+    name: "Pharmacy & Inventory",
+    desc: "Stock control, dispensing, and reorder alerts.",
+    price: 1300,
+  },
+  {
+    id: "lab",
+    name: "Laboratory",
+    desc: "Lab orders, results, and quality controls.",
+    price: 1300,
+  },
+  {
+    id: "radiology",
+    name: "Radiology",
+    desc: "Imaging orders, reports, and turnaround.",
+    price: 1200,
+  },
+  {
+    id: "billing",
+    name: "Billing & Claims",
+    desc: "Invoices, NHIF/SHA claims, and receipts.",
+    price: 1600,
+  },
+  {
+    id: "appointments",
+    name: "Appointments",
+    desc: "Scheduling, reminders, and queue management.",
+    price: 900,
+  },
+  {
+    id: "analytics",
+    name: "Analytics & Reports",
+    desc: "Dashboards, KPIs, and MOH reporting.",
+    price: 1100,
+  },
+  {
+    id: "theatre",
+    name: "Theatre & Procedures",
+    desc: "Surgery workflows and procedure tracking.",
+    price: 1400,
+  },
+  {
+    id: "telemedicine",
+    name: "Telemedicine",
+    desc: "Virtual consults and follow-up care.",
+    price: 1500,
+  },
+];
+
 const Pricing = () => {
+  const navigate = useNavigate();
+  const [session, setSession] = useState(getSession());
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [organization, setOrganization] = useState("");
+  const [facilitySize, setFacilitySize] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [licenseRequestId, setLicenseRequestId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const selectedList = useMemo(
+    () => moduleCatalog.filter((module) => selectedModules.includes(module.id)),
+    [selectedModules],
+  );
+  const estimatedTotal = useMemo(
+    () => selectedList.reduce((sum, module) => sum + module.price, 0),
+    [selectedList],
+  );
+
+  const toggleModule = (moduleId: string) => {
+    setSelectedModules((prev) =>
+      prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
+    );
+  };
+
+  const selectAllModules = () => {
+    setSelectedModules(moduleCatalog.map((module) => module.id));
+  };
+
+  const clearModules = () => {
+    setSelectedModules([]);
+  };
+
+  useEffect(() => {
+    return onAuthChange(() => setSession(getSession()));
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    const fullName = [session.user.first_name, session.user.last_name].filter(Boolean).join(" ");
+    if (fullName && !contactName) setContactName(fullName);
+    if (session.user.email && !contactEmail) setContactEmail(session.user.email);
+  }, [session?.user, contactName, contactEmail]);
+
+  const handleLicenseRequest = async () => {
+    setSubmitError("");
+    setPaymentError("");
+    setLicenseRequestId(null);
+
+    if (!session?.user) {
+      navigate("/auth");
+      return;
+    }
+    if (!organization.trim()) {
+      setSubmitError("Organization name is required.");
+      return;
+    }
+    if (!contactPhone.trim()) {
+      setSubmitError("Contact phone is required.");
+      return;
+    }
+    if (!selectedList.length) {
+      setSubmitError("Select at least one module before requesting a license.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        organization: organization.trim(),
+        facility_size: facilitySize.trim() || null,
+        contact_name: contactName.trim() || null,
+        contact_email: contactEmail.trim() || null,
+        contact_phone: contactPhone.trim(),
+        request_type: "modules",
+        modules: selectedList.map((module) => ({
+          id: module.id,
+          name: module.name,
+          price: module.price,
+        })),
+      };
+      const res = await api.post<{ id: string }>("/license-requests", payload);
+      setLicenseRequestId(res?.id || null);
+    } catch (err: any) {
+      setSubmitError(err?.message || "Unable to submit license request.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePayWithIntaSend = async () => {
+    if (!licenseRequestId) return;
+    if (!session?.user) {
+      navigate("/auth");
+      return;
+    }
+    setPaymentError("");
+    setPaying(true);
+    try {
+      const res = await api.post<{ checkout_url: string }>("/payments/intasend/checkout", {
+        license_request_id: licenseRequestId,
+      });
+      if (res?.checkout_url) {
+        window.location.assign(res.checkout_url);
+      } else {
+        setPaymentError("Checkout URL not returned. Please try again.");
+      }
+    } catch (err: any) {
+      setPaymentError(err?.message || "Unable to start IntaSend checkout.");
+    } finally {
+      setPaying(false);
+    }
+  };
+
   return (
     <div className="min-h-screen">
       <SEO
@@ -106,6 +289,217 @@ const Pricing = () => {
       </section>
 
       <KenyaStripe />
+
+      <section className="section-light py-20">
+        <div className="container mx-auto px-4 lg:px-8">
+          <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-8 items-start">
+            <ScrollAnimate>
+              <div className="bg-card rounded-2xl border border-border p-8 shadow-sm">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <div>
+                    <h2 className="text-2xl font-bold text-card-foreground">
+                      Build a Module Plan
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Choose only the HMIS modules you need right now. Pricing updates instantly.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-primary hover:underline"
+                      onClick={selectAllModules}
+                    >
+                      Select All
+                    </button>
+                    <span className="text-xs text-muted-foreground">|</span>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-muted-foreground hover:text-primary"
+                      onClick={clearModules}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid sm:grid-cols-2 gap-3">
+                  {moduleCatalog.map((module) => {
+                    const checked = selectedModules.includes(module.id);
+                    return (
+                      <label
+                        key={module.id}
+                        className={`flex gap-3 rounded-xl border p-3 cursor-pointer transition ${
+                          checked
+                            ? "border-primary/40 bg-primary/5 shadow-sm"
+                            : "border-border hover:border-primary/30"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={checked}
+                          onChange={() => toggleModule(module.id)}
+                        />
+                        <div>
+                          <div className="text-sm font-semibold text-card-foreground">
+                            {module.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">{module.desc}</div>
+                          <div className="text-xs font-semibold text-primary mt-2">
+                            KES {module.price.toLocaleString()} / month
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </ScrollAnimate>
+
+            <ScrollAnimate delay={120}>
+              <div className="bg-card rounded-2xl border border-border p-8 shadow-sm lg:sticky lg:top-24">
+                <h3 className="text-xl font-bold text-card-foreground mb-2">
+                  Estimated Monthly Total
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {selectedList.length
+                    ? `${selectedList.length} module${selectedList.length > 1 ? "s" : ""} selected`
+                    : "Select modules to see your estimate."}
+                </p>
+
+                <div className="mt-6 rounded-xl border border-border bg-background p-4">
+                  {selectedList.length ? (
+                    <ul className="space-y-2 text-sm text-card-foreground">
+                      {selectedList.map((module) => (
+                        <li key={module.id} className="flex items-center justify-between gap-4">
+                          <span>{module.name}</span>
+                          <span className="text-muted-foreground">
+                            KES {module.price.toLocaleString()}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No modules selected yet.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-6 flex items-center justify-between text-lg font-extrabold text-card-foreground">
+                  <span>Total</span>
+                  <span>KES {estimatedTotal.toLocaleString()}</span>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Organization Name</label>
+                    <input
+                      className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      placeholder="Facility or organization name"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Facility Size (optional)</label>
+                    <input
+                      className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={facilitySize}
+                      onChange={(e) => setFacilitySize(e.target.value)}
+                      placeholder="e.g. 40 beds, 3 branches"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Contact Name</label>
+                    <input
+                      className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Facility admin"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Contact Email</label>
+                    <input
+                      className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      placeholder="admin@facility.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Contact Phone</label>
+                    <input
+                      className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="+254..."
+                      required
+                    />
+                  </div>
+                </div>
+
+                {submitError ? (
+                  <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {submitError}
+                  </div>
+                ) : null}
+
+                {licenseRequestId ? (
+                  <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                    License request submitted. Reference: {licenseRequestId}. You can track it in your dashboard.
+                  </div>
+                ) : null}
+                {paymentError ? (
+                  <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {paymentError}
+                  </div>
+                ) : null}
+
+                <div className="mt-6 flex flex-col gap-3">
+                  <Button
+                    variant="cta"
+                    className="w-full"
+                    onClick={handleLicenseRequest}
+                    disabled={submitting}
+                  >
+                    {session?.user ? "Request License Key" : "Sign in to Request"}{" "}
+                    <ArrowRight size={16} />
+                  </Button>
+                  {licenseRequestId ? (
+                    <Button
+                      variant="cta-outline"
+                      className="w-full"
+                      onClick={handlePayWithIntaSend}
+                      disabled={paying}
+                    >
+                      {paying ? "Redirecting..." : "Pay with IntaSend"}
+                    </Button>
+                  ) : null}
+                  <Link to="/contact">
+                    <Button variant="cta-outline" className="w-full">
+                      Talk to Sales
+                    </Button>
+                  </Link>
+                  {licenseRequestId ? (
+                    <Link to="/dashboard/licenses" className="text-xs text-accent font-semibold text-center">
+                      View license request status
+                    </Link>
+                  ) : null}
+                </div>
+
+                <p className="text-xs text-muted-foreground mt-5">
+                  Estimates shown here are for monthly licensing. Final pricing is confirmed
+                  after facility verification and onboarding.
+                </p>
+              </div>
+            </ScrollAnimate>
+          </div>
+        </div>
+      </section>
 
       {/* Pricing Cards */}
       <section className="section-light py-24">
