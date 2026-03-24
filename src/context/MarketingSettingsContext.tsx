@@ -91,6 +91,17 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
+  const normalizeOutboundUrl = useCallback((value: any) => {
+    const raw = String(value ?? "").trim();
+    if (!raw) return "";
+    if (raw === "#") return "#";
+    if (raw.startsWith("/")) return raw;
+    if (/^(mailto:|tel:)/i.test(raw)) return raw;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^\/\//.test(raw)) return `https:${raw}`;
+    return `https://${raw}`;
+  }, []);
+
   const fetchSettings = useCallback(async () => {
     setError(null);
     try {
@@ -175,7 +186,7 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
 
   const normalizeDesktopDownloads = useCallback((raw: any): DesktopDownloadsConfig => {
     const obj = raw && typeof raw === "object" ? raw : {};
-    const toUrl = (value: any) => String(value ?? "").trim();
+    const toUrl = (value: any) => normalizeOutboundUrl(value);
     return {
       releasePageUrl: toUrl(obj.release_page_url) || LINKS.desktopRelease,
       windowsSetupExeUrl: toUrl(obj.windows_setup_exe_url),
@@ -186,7 +197,7 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
       linuxRpmUrl: toUrl(obj.linux_rpm_url),
       updaterLatestJsonUrl: toUrl(obj.updater_latest_json_url),
     };
-  }, []);
+  }, [normalizeOutboundUrl]);
 
   const effective = useMemo(() => {
     const officialsRaw = (Array.isArray(settings?.officials) ? settings?.officials : []) as any[];
@@ -240,15 +251,15 @@ export function MarketingSettingsProvider({ children }: { children: React.ReactN
           : CONTACT.addressLines) as string[],
       officials: officials.length ? officials : defaultOfficials,
       socialLinks: socialLinks.length ? socialLinks : defaultSocialLinks,
-      appAndroidUrl: settings?.app_android_url?.trim() || LINKS.appAndroid,
-      appIosUrl: settings?.app_ios_url?.trim() || LINKS.appIos,
+      appAndroidUrl: normalizeOutboundUrl(settings?.app_android_url) || LINKS.appAndroid,
+      appIosUrl: normalizeOutboundUrl(settings?.app_ios_url) || LINKS.appIos,
       desktopDownloads,
       mapLocationLabel: settings?.map_location_label?.trim() || "Westlands, Nairobi",
       mapEmbedUrl:
         settings?.map_embed_url?.trim() ||
         "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3988.819039735636!2d36.8058!3d-1.2635!2m3!1f0!2f0!3f0!2m3!1i1024!2i768!4f13.1!3m3!1m2!1s0x182f17391a19f7fd%3A0x12345!2sWestlands%2C+Nairobi!5e0!3m2!1sen!2ske!4v1",
     };
-  }, [defaultOfficials, defaultSocialLinks, normalizeDesktopDownloads, settings]);
+  }, [defaultOfficials, defaultSocialLinks, normalizeDesktopDownloads, normalizeOutboundUrl, settings]);
 
   const admin = useMemo(() => {
     return {

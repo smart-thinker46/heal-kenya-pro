@@ -11,6 +11,20 @@ dotenv.config();
 
 const app = express();
 
+const wrapAsync = (handler) => (req, res, next) =>
+  Promise.resolve()
+    .then(() => handler(req, res, next))
+    .catch(next);
+
+for (const method of ["get", "post", "put", "patch", "delete"]) {
+  const original = app[method].bind(app);
+  app[method] = (route, ...handlers) =>
+    original(
+      route,
+      ...handlers.map((h) => (typeof h === "function" ? wrapAsync(h) : h)),
+    );
+}
+
 const corsOrigins = String(process.env.CORS_ORIGIN || "")
   .split(",")
   .map((v) => v.trim())
@@ -1437,12 +1451,25 @@ app.delete("/api/admin/blog/:id", authMiddleware, requireAdmin, async (req, res)
 
 app.put("/api/admin/marketing-settings", authMiddleware, requireAdmin, async (req, res) => {
   const payload = req.body || {};
+  const toJsonb = (value) => {
+    if (value === undefined || value === null) return null;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      try {
+        return JSON.stringify(JSON.parse(trimmed));
+      } catch {
+        throw new Error("Invalid JSON value provided for a JSON field.");
+      }
+    }
+    return JSON.stringify(value);
+  };
   const { rows } = await pool.query(
     `INSERT INTO marketing_settings
       (id, hero_badge_text, hero_title, hero_title_accent, hero_subtitle, hero_description, hero_image_url,
        contact_email, contact_phone, contact_address_lines, officials, social_links, app_android_url, app_ios_url,
        map_location_label, map_embed_url, desktop_downloads, updated_at)
-     VALUES (1, $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, NOW())
+     VALUES (1, $1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,$16::jsonb, NOW())
      ON CONFLICT (id)
      DO UPDATE SET
        hero_badge_text = EXCLUDED.hero_badge_text,
@@ -1473,16 +1500,25 @@ app.put("/api/admin/marketing-settings", authMiddleware, requireAdmin, async (re
       payload.contact_email || null,
       payload.contact_phone || null,
       payload.contact_address_lines || null,
-      payload.officials || null,
-      payload.social_links || null,
+      toJsonb(payload.officials),
+      toJsonb(payload.social_links),
       payload.app_android_url || null,
       payload.app_ios_url || null,
       payload.map_location_label || null,
       payload.map_embed_url || null,
-      payload.desktop_downloads || null,
+      toJsonb(payload.desktop_downloads),
     ],
   );
   res.json(rows[0]);
+});
+
+app.use((err, req, res, next) => {
+  // eslint-disable-next-line no-console
+  console.error("Request error:", err?.message || err);
+  if (res.headersSent) return next(err);
+  const status = Number(err?.status || 500);
+  const message = status >= 500 ? "Internal server error" : String(err?.message || "Request failed");
+  res.status(status).json({ message });
 });
 
 const __filename = fileURLToPath(import.meta.url);

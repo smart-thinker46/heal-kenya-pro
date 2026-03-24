@@ -37,6 +37,13 @@ const Products = () => {
   const windowsPrimary = desktop.windowsSetupExeUrl || desktop.windowsMsiUrl || releaseUrl;
   const macPrimary = desktop.macosDmgUrl || releaseUrl;
   const linuxPrimary = desktop.linuxAppImageUrl || desktop.linuxDebUrl || desktop.linuxRpmUrl || releaseUrl;
+  const windowsHref = (windowsPrimary || releaseUrl || "").trim();
+  const macHref = (macPrimary || releaseUrl || "").trim();
+  const linuxHref = (linuxPrimary || releaseUrl || "").trim();
+  const canWindowsDownload = Boolean(windowsHref && windowsHref !== "#");
+  const canMacDownload = Boolean(macHref && macHref !== "#");
+  const canLinuxDownload = Boolean(linuxHref && linuxHref !== "#");
+  const canRelease = Boolean(releaseUrl && releaseUrl !== "#");
 
   return (
     <div className="min-h-screen">
@@ -127,14 +134,18 @@ const Products = () => {
 
           <ScrollAnimate className="mt-10 flex flex-wrap gap-3">
             {showAndroid ? (
-              <a href={androidUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                <Button variant="cta" size="lg" className="btn-shine btn-glow">Download for Android</Button>
-              </a>
+              <Button asChild variant="cta" size="lg" className="btn-shine btn-glow">
+                <a href={androidUrl} target="_blank" rel="noopener noreferrer">
+                  Download for Android
+                </a>
+              </Button>
             ) : null}
             {showIos ? (
-              <a href={iosUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                <Button variant="cta-outline" size="lg">Download for iOS</Button>
-              </a>
+              <Button asChild variant="cta-outline" size="lg">
+                <a href={iosUrl} target="_blank" rel="noopener noreferrer">
+                  Download for iOS
+                </a>
+              </Button>
             ) : null}
             <Link to={LINKS.demo} className="inline-flex">
               <Button variant="ghost" size="lg">Need onboarding for your facility? <ArrowRight size={16} /></Button>
@@ -189,11 +200,11 @@ const Products = () => {
                 Request HMIS Demo <ArrowRight size={16} />
               </Button>
             </Link>
-            <a href={LINKS.hmisDesktop} className="inline-flex">
-              <Button variant="cta-outline" size="lg">
+            <Button asChild variant="cta-outline" size="lg">
+              <a href={LINKS.hmisDesktop}>
                 Download Desktop <Download size={16} />
-              </Button>
-            </a>
+              </a>
+            </Button>
             <Link to={LINKS.hmisModules} className="inline-flex">
               <Button variant="cta-outline" size="lg">
                 View HMIS Modules
@@ -233,15 +244,23 @@ const Products = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-3">
-                  <a href={windowsPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                    <Button variant="cta" size="lg" disabled={!windowsPrimary && !releaseUrl}>
+                  {canWindowsDownload ? (
+                    <Button asChild variant="cta" size="lg">
+                      <a href={windowsHref} target="_blank" rel="noopener noreferrer">
+                        Download <Download size={16} />
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button variant="cta" size="lg" disabled>
                       Download <Download size={16} />
                     </Button>
-                  </a>
-                  {releaseUrl ? (
-                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                      <Button variant="cta-outline" size="lg">All files</Button>
-                    </a>
+                  )}
+                  {canRelease ? (
+                    <Button asChild variant="cta-outline" size="lg">
+                      <a href={releaseUrl} target="_blank" rel="noopener noreferrer">
+                        All files
+                      </a>
+                    </Button>
                   ) : null}
                 </div>
 
@@ -274,15 +293,23 @@ const Products = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-3">
-                  <a href={macPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                    <Button variant="cta" size="lg" disabled={!macPrimary && !releaseUrl}>
+                  {canMacDownload ? (
+                    <Button asChild variant="cta" size="lg">
+                      <a href={macHref} target="_blank" rel="noopener noreferrer">
+                        Download <Download size={16} />
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button variant="cta" size="lg" disabled>
                       Download <Download size={16} />
                     </Button>
-                  </a>
-                  {releaseUrl ? (
-                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                      <Button variant="cta-outline" size="lg">All files</Button>
-                    </a>
+                  )}
+                  {canRelease ? (
+                    <Button asChild variant="cta-outline" size="lg">
+                      <a href={releaseUrl} target="_blank" rel="noopener noreferrer">
+                        All files
+                      </a>
+                    </Button>
                   ) : null}
                 </div>
 
@@ -315,15 +342,23 @@ const Products = () => {
                 </div>
 
                 <div className="flex flex-wrap gap-3">
-                  <a href={linuxPrimary || releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                    <Button variant="cta" size="lg" disabled={!linuxPrimary && !releaseUrl}>
+                  {canLinuxDownload ? (
+                    <Button asChild variant="cta" size="lg">
+                      <a href={linuxHref} target="_blank" rel="noopener noreferrer">
+                        Download <Download size={16} />
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button variant="cta" size="lg" disabled>
                       Download <Download size={16} />
                     </Button>
-                  </a>
-                  {releaseUrl ? (
-                    <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex">
-                      <Button variant="cta-outline" size="lg">All files</Button>
-                    </a>
+                  )}
+                  {canRelease ? (
+                    <Button asChild variant="cta-outline" size="lg">
+                      <a href={releaseUrl} target="_blank" rel="noopener noreferrer">
+                        All files
+                      </a>
+                    </Button>
                   ) : null}
                 </div>
 

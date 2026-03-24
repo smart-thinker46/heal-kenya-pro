@@ -39,6 +39,12 @@ function requireEnv(name) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const connectionString = requireEnv("DATABASE_URL");
+  const ssl =
+    process.env.DATABASE_SSL === "true"
+      ? {
+          rejectUnauthorized: false,
+        }
+      : undefined;
 
   const normalEmail = String(args["user-email"] || "user@example.com").trim().toLowerCase();
   const adminEmail = String(args["admin-email"] || "admin@medilink.co.ke").trim().toLowerCase();
@@ -48,7 +54,7 @@ async function main() {
     throw new Error("Password too short. Use at least 6 characters.");
   }
 
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({ connectionString, ssl });
 
   const hash = await bcrypt.hash(password, 10);
 
