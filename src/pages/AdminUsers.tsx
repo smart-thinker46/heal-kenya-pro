@@ -28,6 +28,7 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [items, setItems] = useState<SiteUser[]>([]);
+  const [showDeleted, setShowDeleted] = useState(false);
 
   const [editing, setEditing] = useState<SiteUser | null>(null);
   const [editForm, setEditForm] = useState({
@@ -54,7 +55,7 @@ export default function AdminUsers() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.get<SiteUser[]>("/admin/users");
+      const data = await api.get<SiteUser[]>(`/admin/users${showDeleted ? "?include_deleted=1" : ""}`);
       setItems(data || []);
     } catch {
       setError("Unable to load users right now.");
@@ -66,7 +67,7 @@ export default function AdminUsers() {
   useEffect(() => {
     if (!ready) return;
     fetchUsers();
-  }, [ready]);
+  }, [ready, showDeleted]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -129,15 +130,15 @@ export default function AdminUsers() {
     }
   };
 
-  const softDelete = async (u: SiteUser) => {
-    if (!confirm(`Soft-delete ${u.email}?`)) return;
+  const deleteUser = async (u: SiteUser) => {
+    if (!confirm(`Delete ${u.email}? This cannot be undone.`)) return;
     setSaving(true);
     setError(null);
     try {
-      await api.patch(`/admin/users/${u.id}`, { deleted: true });
+      await api.del(`/admin/users/${u.id}`);
       fetchUsers();
-    } catch {
-      setError("Unable to delete user.");
+    } catch (e: any) {
+      setError(e?.message || "Unable to delete user.");
     } finally {
       setSaving(false);
     }
@@ -167,6 +168,10 @@ export default function AdminUsers() {
               />
             </div>
           </div>
+          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} />
+            Show deleted
+          </label>
           <div className="flex items-center gap-2">
             <Button
               variant="cta"
@@ -256,9 +261,9 @@ export default function AdminUsers() {
                           </button>
                           <button
                             className="p-2 rounded-xl hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive"
-                            title="Soft delete"
-                            onClick={() => softDelete(u)}
-                            disabled={saving || Boolean(u.deleted_at)}
+                            title="Delete"
+                            onClick={() => deleteUser(u)}
+                            disabled={saving}
                           >
                             <Trash2 size={16} />
                           </button>

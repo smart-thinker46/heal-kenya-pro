@@ -11,9 +11,33 @@ import AnimatedTagline from "@/components/AnimatedTagline";
 import { api } from "@/lib/api";
 import { getSession, onAuthChange } from "@/lib/auth";
 
+type HmisModule = {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  category: string;
+  price_kes: number;
+  active: boolean;
+  sort_order: number;
+};
 
-const plans = [
+type HmisPlan = {
+  key: string;
+  name: string;
+  price_kes: number | null;
+  billing_period: string;
+  description: string | null;
+  features: any;
+  highlight: boolean;
+  enterprise: boolean;
+  active: boolean;
+  sort_order: number;
+};
+
+const planTemplates = [
   {
+    key: "basic",
     name: "Basic",
     price: "Free",
     period: "for small clinics",
@@ -33,6 +57,7 @@ const plans = [
     enterprise: false,
   },
   {
+    key: "pro",
     name: "Pro",
     price: "KES 9,999",
     period: "/month",
@@ -52,6 +77,7 @@ const plans = [
     enterprise: false,
   },
   {
+    key: "enterprise",
     name: "Enterprise",
     price: "KES 29,999",
     period: "/month or custom",
@@ -79,63 +105,63 @@ const faqs = [
   { q: "What payment methods do you accept?", a: "We accept M-Pesa, bank transfer, credit/debit cards, and purchase orders for Enterprise clients." },
 ];
 
-const moduleCatalog = [
+const moduleCatalogFallback = [
   {
-    id: "registration",
+    id: 1,
     name: "Patient Registration",
     desc: "Fast intake, demographics, and triage workflows.",
     price: 1200,
   },
   {
-    id: "emr",
+    id: 6,
     name: "EMR & Clinical Notes",
     desc: "Structured notes, diagnoses, and history tracking.",
     price: 1500,
   },
   {
-    id: "pharmacy",
+    id: 10,
     name: "Pharmacy & Inventory",
     desc: "Stock control, dispensing, and reorder alerts.",
     price: 1300,
   },
   {
-    id: "lab",
+    id: 8,
     name: "Laboratory",
     desc: "Lab orders, results, and quality controls.",
     price: 1300,
   },
   {
-    id: "radiology",
+    id: 9,
     name: "Radiology",
     desc: "Imaging orders, reports, and turnaround.",
     price: 1200,
   },
   {
-    id: "billing",
+    id: 13,
     name: "Billing & Claims",
     desc: "Invoices, NHIF/SHA claims, and receipts.",
     price: 1600,
   },
   {
-    id: "appointments",
+    id: 4,
     name: "Appointments",
     desc: "Scheduling, reminders, and queue management.",
     price: 900,
   },
   {
-    id: "analytics",
+    id: 19,
     name: "Analytics & Reports",
     desc: "Dashboards, KPIs, and MOH reporting.",
     price: 1100,
   },
   {
-    id: "theatre",
+    id: 11,
     name: "Theatre & Procedures",
     desc: "Surgery workflows and procedure tracking.",
     price: 1400,
   },
   {
-    id: "telemedicine",
+    id: 21,
     name: "Telemedicine",
     desc: "Virtual consults and follow-up care.",
     price: 1500,
@@ -145,7 +171,10 @@ const moduleCatalog = [
 const Pricing = () => {
   const navigate = useNavigate();
   const [session, setSession] = useState(getSession());
-  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [selectedModules, setSelectedModules] = useState<number[]>([]);
+  const [modules, setModules] = useState<HmisModule[]>([]);
+  const [plans, setPlans] = useState<HmisPlan[]>([]);
+  const [moduleQuery, setModuleQuery] = useState("");
   const [organization, setOrganization] = useState("");
   const [facilitySize, setFacilitySize] = useState("");
   const [contactName, setContactName] = useState("");
@@ -156,23 +185,80 @@ const Pricing = () => {
   const [submitting, setSubmitting] = useState(false);
   const [paying, setPaying] = useState(false);
   const [paymentError, setPaymentError] = useState("");
+  const effectiveModules = modules.length
+    ? modules
+    : moduleCatalogFallback.map((m) => ({
+        id: m.id,
+        key: String(m.id),
+        name: m.name,
+        description: m.desc,
+        category: "CORE",
+        price_kes: m.price,
+        active: true,
+        sort_order: m.id,
+      }));
+
+  const mergedPlans = useMemo(() => {
+    const byKey = new Map(
+      (Array.isArray(plans) ? plans : [])
+        .filter((p) => p && typeof p.key === "string")
+        .map((p) => [String(p.key).toLowerCase(), p]),
+    );
+    return planTemplates.map((template) => {
+      const remote = byKey.get(template.key);
+      const priceKes = remote?.price_kes ?? null;
+      const nextPrice =
+        priceKes === 0
+          ? "Free"
+          : Number.isFinite(priceKes as any) && Number(priceKes) > 0
+            ? `KES ${Number(priceKes).toLocaleString("en-KE")}`
+            : template.price;
+      const nextPeriod =
+        remote?.billing_period === "month" ? "/month" : remote?.billing_period ? `/${remote.billing_period}` : template.period;
+      return {
+        ...template,
+        name: remote?.name || template.name,
+        price: nextPrice,
+        period: template.key === "basic" ? template.period : nextPeriod,
+        desc: remote?.description || template.desc,
+        highlight: typeof remote?.highlight === "boolean" ? remote.highlight : template.highlight,
+        enterprise: typeof remote?.enterprise === "boolean" ? remote.enterprise : template.enterprise,
+      };
+    });
+  }, [plans]);
+
   const selectedList = useMemo(
-    () => moduleCatalog.filter((module) => selectedModules.includes(module.id)),
-    [selectedModules],
+    () => effectiveModules.filter((module) => selectedModules.includes(module.id)),
+    [selectedModules, effectiveModules],
   );
+  const filteredModules = useMemo(() => {
+    const q = moduleQuery.trim().toLowerCase();
+    if (!q) return effectiveModules;
+    return effectiveModules.filter((module) => {
+      const name = String(module.name || "").toLowerCase();
+      const key = String(module.key || "").toLowerCase();
+      const category = String(module.category || "").toLowerCase();
+      return (
+        name.includes(q) ||
+        key.includes(q) ||
+        category.includes(q) ||
+        String(module.id).includes(q)
+      );
+    });
+  }, [effectiveModules, moduleQuery]);
   const estimatedTotal = useMemo(
-    () => selectedList.reduce((sum, module) => sum + module.price, 0),
+    () => selectedList.reduce((sum, module) => sum + Number(module.price_kes || 0), 0),
     [selectedList],
   );
 
-  const toggleModule = (moduleId: string) => {
+  const toggleModule = (moduleId: number) => {
     setSelectedModules((prev) =>
       prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
     );
   };
 
   const selectAllModules = () => {
-    setSelectedModules(moduleCatalog.map((module) => module.id));
+    setSelectedModules(effectiveModules.map((module) => module.id));
   };
 
   const clearModules = () => {
@@ -181,6 +267,23 @@ const Pricing = () => {
 
   useEffect(() => {
     return onAuthChange(() => setSession(getSession()));
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await api.get<{ plans?: HmisPlan[]; modules?: HmisModule[] }>("/hmis/pricing");
+        if (!mounted) return;
+        setPlans(Array.isArray(data?.plans) ? data.plans : []);
+        setModules(Array.isArray(data?.modules) ? data.modules : []);
+      } catch {
+        // fallback to baked-in catalog
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -224,7 +327,7 @@ const Pricing = () => {
         modules: selectedList.map((module) => ({
           id: module.id,
           name: module.name,
-          price: module.price,
+          price: Number(module.price_kes || 0),
         })),
       };
       const res = await api.post<{ id: string }>("/license-requests", payload);
@@ -323,8 +426,20 @@ const Pricing = () => {
                   </div>
                 </div>
 
-                <div className="mt-6 grid sm:grid-cols-2 gap-3">
-                  {moduleCatalog.map((module) => {
+                <div className="mt-5 flex items-center gap-3 flex-wrap">
+                  <input
+                    className="flex-1 min-w-[240px] rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    placeholder="Search modules (e.g. EMR, Billing, 13...)"
+                    value={moduleQuery}
+                    onChange={(e) => setModuleQuery(e.target.value)}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    Showing {filteredModules.length} module{filteredModules.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid sm:grid-cols-2 gap-3">
+                  {filteredModules.map((module) => {
                     const checked = selectedModules.includes(module.id);
                     return (
                       <label
@@ -345,9 +460,13 @@ const Pricing = () => {
                           <div className="text-sm font-semibold text-card-foreground">
                             {module.name}
                           </div>
-                          <div className="text-xs text-muted-foreground mt-1">{module.desc}</div>
+                          {module.description ? (
+                            <div className="text-xs text-muted-foreground mt-1">
+                              {module.description}
+                            </div>
+                          ) : null}
                           <div className="text-xs font-semibold text-primary mt-2">
-                            KES {module.price.toLocaleString()} / month
+                            KES {Number(module.price_kes || 0).toLocaleString("en-KE")} / month
                           </div>
                         </div>
                       </label>
@@ -375,7 +494,7 @@ const Pricing = () => {
                         <li key={module.id} className="flex items-center justify-between gap-4">
                           <span>{module.name}</span>
                           <span className="text-muted-foreground">
-                            KES {module.price.toLocaleString()}
+                            KES {Number(module.price_kes || 0).toLocaleString("en-KE")}
                           </span>
                         </li>
                       ))}
@@ -505,7 +624,7 @@ const Pricing = () => {
       <section className="section-light py-24">
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {plans.map((plan) => (
+            {mergedPlans.map((plan) => (
               <ScrollAnimate key={plan.name}>
                 <div className={`relative bg-card rounded-2xl border p-8 card-hover h-full flex flex-col ${
                   plan.enterprise ? "border-gold/30 gold-glow" : plan.highlight ? "border-accent/30 shadow-xl md:scale-105" : "border-border"

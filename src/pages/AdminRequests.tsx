@@ -42,6 +42,7 @@ type DeveloperRequest = {
 
 type LicenseRequest = {
   id: string;
+  user_id?: string | null;
   organization: string;
   facility_size: string | null;
   contact_name: string | null;
@@ -316,15 +317,134 @@ export default function AdminRequests() {
     }
   };
 
+  const issueHmisLicense = async (req: LicenseRequest, modules: any[]) => {
+    if (String(req.status || "").toLowerCase() !== "paid") {
+      setError("Mark the request as paid first before issuing a license.");
+      return;
+    }
+
+    const facilityCode = prompt("Facility code (e.g. KDH-2026-001):", "") ?? null;
+    if (facilityCode === null) return;
+    const trimmedCode = facilityCode.trim();
+    if (!trimmedCode) {
+      setError("Facility code is required.");
+      return;
+    }
+
+    const hospitalCode = prompt("Hospital code (4 characters, used as license key suffix):", "") ?? null;
+    if (hospitalCode === null) return;
+    const trimmedHospitalCode = String(hospitalCode || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 4);
+    if (trimmedHospitalCode.length !== 4) {
+      setError("Hospital code must be exactly 4 characters (A–Z, 0–9).");
+      return;
+    }
+
+    const seatLimitRaw = prompt("Seat limit (devices/users allowed):", "10") ?? null;
+    if (seatLimitRaw === null) return;
+    const durationDaysRaw = prompt("License duration (days):", "30") ?? null;
+    if (durationDaysRaw === null) return;
+    const facilityLocation = prompt("Facility location (optional):", "") ?? null;
+    if (facilityLocation === null) return;
+
+    const enabledModuleIds = Array.from(
+      new Set(
+        (Array.isArray(modules) ? modules : [])
+          .map((m) => Number(m?.id))
+          .filter((v) => Number.isFinite(v) && v > 0),
+      ),
+    ).sort((a, b) => a - b);
+
+    if (!enabledModuleIds.length) {
+      setError("No modules selected in this request.");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      const issued = await api.post<any>("/admin/hmis/licenses", {
+        facilityCode: trimmedCode,
+        hospitalCode: trimmedHospitalCode,
+        durationDays: Number(durationDaysRaw || 30),
+        seatLimit: Number(seatLimitRaw || 10),
+        enabledModuleIds,
+        issuedToOrg: req.organization,
+        issuedToEmail: req.contact_email || null,
+        issuedToUserId: (req as any)?.user_id || null,
+        licenseRequestId: req.id,
+        facilityLocation: facilityLocation.trim() || undefined,
+        adminNote: `Issued from license request ${req.id}`,
+      });
+
+      if (issued?.licenseKey) {
+        prompt("HMIS license key (copy and send to the facility):", String(issued.licenseKey));
+      }
+    } catch (e: any) {
+      setError(e?.message || "Unable to issue HMIS license.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const viewLicenseMessages = async (req: LicenseRequest) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const list = await api.get<any[]>(`/admin/license-requests/${req.id}/messages`);
+      const lines = (Array.isArray(list) ? list : []).map((m) => {
+        const who = String(m?.sender_role || "").toLowerCase() === "admin" ? "Admin" : "User";
+        const when = m?.created_at ? new Date(m.created_at).toLocaleString("en-KE") : "";
+        return `[${who}${when ? ` • ${when}` : ""}] ${String(m?.message || "")}`;
+      });
+      window.alert(lines.length ? lines.join("\n\n") : "No messages yet.");
+    } catch (e: any) {
+      setError(e?.message || "Unable to load messages.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const replyToLicenseRequest = async (req: LicenseRequest) => {
+    const message = prompt(`Reply to ${req.organization}:`, "") ?? null;
+    if (message === null) return;
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.post(`/admin/license-requests/${req.id}/messages`, { message: trimmed });
+      window.alert("Message sent.");
+    } catch (e: any) {
+      setError(e?.message || "Unable to send message.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AdminShell
       title="Requests"
       subtitle="Manage demo requests, developer access, and license purchase requests."
       actions={
-        <Button variant="cta-outline" size="sm" onClick={fetchRequests} disabled={loading || saving}>
-          {loading ? <Loader2 size={16} className="animate-spin" /> : null}
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="cta-outline"
+            size="sm"
+            onClick={() => navigate("/admin/pricing?createLicense=1")}
+            disabled={saving}
+          >
+            <BadgeCheck size={16} />
+            Create License
+          </Button>
+          <Button variant="cta-outline" size="sm" onClick={fetchRequests} disabled={loading || saving}>
+            {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+            Refresh
+          </Button>
+        </div>
       }
     >
       <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
@@ -578,6 +698,15 @@ export default function AdminRequests() {
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <Button
+              variant="cta-outline"
+              size="sm"
+              onClick={() => navigate("/admin/pricing?createLicense=1")}
+              disabled={saving}
+            >
+              <BadgeCheck size={16} />
+              Create License
+            </Button>
             <select
               value={licenseStatus}
               onChange={(e) => setLicenseStatus(e.target.value as any)}
@@ -711,6 +840,31 @@ export default function AdminRequests() {
                       disabled={saving}
                     >
                       Mark Paid
+                    </Button>
+                    <Button
+                      variant="cta-outline"
+                      size="sm"
+                      onClick={() => issueHmisLicense(r, modules)}
+                      disabled={saving || String(r.status || "").toLowerCase() !== "paid" || modules.length === 0}
+                      title={String(r.status || "").toLowerCase() !== "paid" ? "Mark as paid first" : "Issue facility license key"}
+                    >
+                      <BadgeCheck size={16} /> Issue License
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => viewLicenseMessages(r)}
+                      disabled={saving}
+                    >
+                      Messages
+                    </Button>
+                    <Button
+                      variant="cta-outline"
+                      size="sm"
+                      onClick={() => replyToLicenseRequest(r)}
+                      disabled={saving}
+                    >
+                      Reply
                     </Button>
                     <Button
                       variant="destructive"

@@ -25,6 +25,7 @@ import AdminAnalytics from "./pages/AdminAnalytics.tsx";
 import AdminAnnouncements from "./pages/AdminAnnouncements.tsx";
 import AdminNotifications from "./pages/AdminNotifications.tsx";
 import AdminFaqs from "./pages/AdminFaqs.tsx";
+import AdminPricing from "./pages/AdminPricing.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import Developers from "./pages/Developers.tsx";
@@ -60,6 +61,7 @@ const App = () => (
             <Route path="/admin/overview" element={<AdminOverview />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/requests" element={<AdminRequests />} />
+            <Route path="/admin/pricing" element={<AdminPricing />} />
             <Route path="/admin/announcements" element={<AdminAnnouncements />} />
             <Route path="/admin/notifications" element={<AdminNotifications />} />
             <Route path="/admin/faqs" element={<AdminFaqs />} />

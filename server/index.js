@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -219,6 +220,106 @@ const extractIntaSendRef = (body) =>
   body?.invoice_id ||
   body?.invoice?.invoice_id ||
   "";
+
+const normalizeFacilityCode = (value) => String(value || "").trim().toUpperCase();
+const normalizeLicenseKey = (value) =>
+  String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+
+const normalizeKeySuffix = (value) =>
+  String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 4);
+
+const getHmisProviderApiKey = () =>
+  String(process.env.HMIS_LICENSE_API_KEY || process.env.MEDILINK_LICENSE_API_KEY || "").trim();
+
+const getLicenseKeyEncryptionKey = () =>
+  String(
+    process.env.HMIS_LICENSE_KEY_ENCRYPTION_KEY ||
+      process.env.HMIS_LICENSE_KEY_ENC_KEY ||
+      process.env.MEDILINK_LICENSE_KEY_ENCRYPTION_KEY ||
+      "",
+  ).trim();
+
+const requireLicenseKeyEncryptionKey = () => {
+  const b64 = getLicenseKeyEncryptionKey();
+  if (!b64) throw new Error("HMIS license key encryption is not configured.");
+  const key = Buffer.from(b64, "base64");
+  if (key.length !== 32) throw new Error("HMIS license key encryption key must be 32 bytes base64.");
+  return key;
+};
+
+const encryptLicenseKey = ({ licenseKeyRaw, aad }) => {
+  const key = requireLicenseKeyEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  if (aad) cipher.setAAD(Buffer.from(String(aad), "utf8"));
+  const ciphertext = Buffer.concat([cipher.update(String(licenseKeyRaw), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    v: 1,
+    iv: iv.toString("base64"),
+    ct: ciphertext.toString("base64"),
+    tag: tag.toString("base64"),
+    aad: aad ? String(aad) : null,
+  };
+};
+
+const decryptLicenseKey = ({ payload }) => {
+  const key = requireLicenseKeyEncryptionKey();
+  const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!parsed || parsed.v !== 1) throw new Error("Unsupported encrypted key format.");
+  const iv = Buffer.from(String(parsed.iv || ""), "base64");
+  const ct = Buffer.from(String(parsed.ct || ""), "base64");
+  const tag = Buffer.from(String(parsed.tag || ""), "base64");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  if (parsed.aad) decipher.setAAD(Buffer.from(String(parsed.aad), "utf8"));
+  decipher.setAuthTag(tag);
+  const plaintext = Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
+  return plaintext;
+};
+
+const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || "").trim());
+
+const requireHmisProviderKey = (req, res, next) => {
+  const expected = getHmisProviderApiKey();
+  if (!expected) {
+    res.status(500).json({ message: "HMIS license provider is not configured." });
+    return;
+  }
+  const provided = String(req.headers["x-license-api-key"] || "").trim();
+  if (!provided || provided !== expected) {
+    res.status(403).json({ message: "Invalid license api key." });
+    return;
+  }
+  next();
+};
+
+const formatLicenseKey = (raw) =>
+  String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 16);
+
+const generateLicenseKey = ({ suffix } = {}) => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const keySuffix = suffix ? normalizeKeySuffix(suffix) : "";
+  const suffixLength = keySuffix ? keySuffix.length : 0;
+  const prefixLength = Math.max(0, 16 - suffixLength);
+  const bytes = crypto.randomBytes(16);
+  let raw = "";
+  for (let i = 0; i < prefixLength; i += 1) {
+    raw += chars[bytes[i] % chars.length];
+  }
+  raw = `${raw}${keySuffix}`.slice(0, 16);
+  const normalized = normalizeLicenseKey(raw);
+  return { raw: normalized, formatted: formatLicenseKey(normalized) };
+};
 
 const isPaidStatus = (status) => {
   const value = String(status || "").toUpperCase();
@@ -622,10 +723,61 @@ app.get("/api/license-requests/me", authMiddleware, async (req, res) => {
      FROM license_requests
      WHERE user_id = $1
      ORDER BY created_at DESC
-     LIMIT 1`,
+     LIMIT 10`,
     [req.user.id],
   );
-  res.json(rows[0] || null);
+  res.json(rows);
+});
+
+app.get("/api/hmis/licenses/me", authMiddleware, async (req, res) => {
+  const user = await pool.query(`SELECT id, email FROM site_users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`, [
+    req.user.id,
+  ]);
+  const userRow = user.rows[0] || null;
+  if (!userRow) {
+    res.status(404).json({ message: "User not found." });
+    return;
+  }
+
+  const reqIds = await pool.query(`SELECT id FROM license_requests WHERE user_id = $1`, [req.user.id]);
+  const requestIds = reqIds.rows.map((r) => r.id).filter(Boolean);
+
+  const { rows } = await pool.query(
+    `SELECT id, facility_code, key_suffix, facility_location, status, expires_at, seat_limit, enabled_module_ids,
+            issued_to_org, issued_to_email, admin_note, created_at, updated_at, license_key_enc
+     FROM hmis_licenses
+     WHERE (issued_to_user_id = $1)
+        OR (issued_to_email IS NOT NULL AND issued_to_email = $2)
+        OR (${requestIds.length ? "license_request_id = ANY($3::uuid[])" : "FALSE"})
+     ORDER BY created_at DESC
+     LIMIT 50`,
+    requestIds.length ? [req.user.id, userRow.email, requestIds] : [req.user.id, userRow.email],
+  );
+
+  const canDecrypt = (() => {
+    try {
+      requireLicenseKeyEncryptionKey();
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  const out = rows.map((r) => {
+    let licenseKey = null;
+    if (canDecrypt && r.license_key_enc) {
+      try {
+        licenseKey = normalizeLicenseKey(decryptLicenseKey({ payload: r.license_key_enc }));
+      } catch {
+        licenseKey = null;
+      }
+    }
+    // don't leak the encrypted payload
+    const { license_key_enc: _ignored, ...rest } = r;
+    return { ...rest, licenseKey };
+  });
+
+  res.json(out);
 });
 
 app.post("/api/payments/intasend/checkout", authMiddleware, async (req, res) => {
@@ -772,6 +924,262 @@ app.get("/api/developer-requests/me", authMiddleware, async (req, res) => {
   res.json(rows[0] || null);
 });
 
+app.get("/api/hmis/modules", async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, key, name, description, category, price_kes, active, sort_order
+     FROM hmis_modules
+     WHERE active = TRUE
+     ORDER BY sort_order ASC, id ASC`,
+  );
+  res.json(rows);
+});
+
+app.get("/api/hmis/pricing", async (_req, res) => {
+  const plans = await pool.query(
+    `SELECT key, name, price_kes, billing_period, description, features, highlight, enterprise, active, sort_order
+     FROM hmis_pricing_plans
+     WHERE active = TRUE
+     ORDER BY sort_order ASC, key ASC`,
+  );
+  const modules = await pool.query(
+    `SELECT id, key, name, description, category, price_kes, active, sort_order
+     FROM hmis_modules
+     WHERE active = TRUE
+     ORDER BY sort_order ASC, id ASC`,
+  );
+  res.json({
+    plans: plans.rows,
+    modules: modules.rows,
+  });
+});
+
+app.post("/api/hmis/licenses/verify", requireHmisProviderKey, async (req, res) => {
+  const facilityCode = normalizeFacilityCode(req.body?.facilityCode);
+  const licenseKey = normalizeLicenseKey(req.body?.licenseKey);
+  if (!facilityCode || !licenseKey) {
+    res.status(400).json({ message: "facilityCode and licenseKey are required." });
+    return;
+  }
+
+  const license = await pool.query(
+    `SELECT id, facility_code, license_key_hash, status, expires_at, seat_limit, enabled_module_ids
+     FROM hmis_licenses
+     WHERE facility_code = $1
+     LIMIT 1`,
+    [facilityCode],
+  );
+  if (!license.rows.length) {
+    res.status(400).json({ message: "License not found." });
+    return;
+  }
+  const row = license.rows[0];
+
+  if (String(row.status) === "REVOKED") {
+    res.status(400).json({ message: "License revoked.", status: "REVOKED", valid: false });
+    return;
+  }
+
+  const expired = new Date(row.expires_at).getTime() < Date.now();
+  if (expired) {
+    await pool.query(`UPDATE hmis_licenses SET status = 'EXPIRED', updated_at = NOW() WHERE id = $1`, [
+      row.id,
+    ]);
+    res.status(400).json({
+      message: "License expired.",
+      status: "EXPIRED",
+      valid: false,
+      expiresAt: row.expires_at,
+    });
+    return;
+  }
+
+  const ok = await verifyPassword(licenseKey, row.license_key_hash);
+  if (!ok) {
+    res.status(400).json({ message: "Invalid license key.", status: "INVALID", valid: false });
+    return;
+  }
+
+  const activeDevices = await pool.query(
+    `SELECT COUNT(*)::int AS count
+     FROM hmis_license_devices
+     WHERE license_id = $1 AND status = 'ACTIVE'`,
+    [row.id],
+  );
+
+  res.json({
+    valid: true,
+    status: "ACTIVE",
+    facilityCode: row.facility_code,
+    licenseId: row.id,
+    expiresAt: row.expires_at,
+    deviceSeatLimit: row.seat_limit,
+    activeDeviceCount: activeDevices.rows[0]?.count ?? 0,
+    enabledModuleIds: row.enabled_module_ids || [],
+  });
+});
+
+app.get("/api/hmis/licenses/status", requireHmisProviderKey, async (req, res) => {
+  const facilityCode = normalizeFacilityCode(req.query?.facilityCode);
+  const licenseId = String(req.query?.licenseId || "").trim();
+  if (!facilityCode || !licenseId) {
+    res.status(400).json({ message: "facilityCode and licenseId are required." });
+    return;
+  }
+
+  const license = await pool.query(
+    `SELECT id, facility_code, status, expires_at, seat_limit, enabled_module_ids
+     FROM hmis_licenses
+     WHERE id = $1 AND facility_code = $2
+     LIMIT 1`,
+    [licenseId, facilityCode],
+  );
+  if (!license.rows.length) {
+    res.status(400).json({ message: "License not found." });
+    return;
+  }
+  const row = license.rows[0];
+  const expired = new Date(row.expires_at).getTime() < Date.now();
+  const revoked = String(row.status) === "REVOKED";
+  const valid = !revoked && !expired && String(row.status) === "ACTIVE";
+  const status = revoked ? "REVOKED" : expired ? "EXPIRED" : valid ? "ACTIVE" : String(row.status || "INACTIVE");
+
+  if (expired && String(row.status) !== "EXPIRED") {
+    await pool.query(`UPDATE hmis_licenses SET status = 'EXPIRED', updated_at = NOW() WHERE id = $1`, [
+      row.id,
+    ]);
+  }
+
+  const activeDevices = await pool.query(
+    `SELECT COUNT(*)::int AS count
+     FROM hmis_license_devices
+     WHERE license_id = $1 AND status = 'ACTIVE'`,
+    [row.id],
+  );
+
+  res.json({
+    valid,
+    status,
+    facilityCode: row.facility_code,
+    licenseId: row.id,
+    expiresAt: row.expires_at,
+    deviceSeatLimit: row.seat_limit,
+    activeDeviceCount: activeDevices.rows[0]?.count ?? 0,
+    enabledModuleIds: row.enabled_module_ids || [],
+  });
+});
+
+app.post("/api/hmis/licenses/devices/register", requireHmisProviderKey, async (req, res) => {
+  const facilityCode = normalizeFacilityCode(req.body?.facilityCode);
+  const licenseId = String(req.body?.licenseId || "").trim();
+  const fingerprint = String(req.body?.fingerprint || "").trim();
+  const label = req.body?.label ? String(req.body.label).trim().slice(0, 160) : null;
+  const metadata = req.body?.metadata && typeof req.body.metadata === "object" ? req.body.metadata : null;
+
+  if (!facilityCode || !licenseId || !fingerprint) {
+    res.status(400).json({ message: "facilityCode, licenseId and fingerprint are required." });
+    return;
+  }
+
+  const license = await pool.query(
+    `SELECT id, facility_code, status, expires_at, seat_limit
+     FROM hmis_licenses
+     WHERE id = $1 AND facility_code = $2
+     LIMIT 1`,
+    [licenseId, facilityCode],
+  );
+  if (!license.rows.length) {
+    res.status(400).json({ message: "License not found." });
+    return;
+  }
+  const row = license.rows[0];
+  const expired = new Date(row.expires_at).getTime() < Date.now();
+  if (String(row.status) !== "ACTIVE" || expired) {
+    res.status(403).json({ message: "License inactive or expired." });
+    return;
+  }
+
+  const existing = await pool.query(
+    `SELECT id, status
+     FROM hmis_license_devices
+     WHERE license_id = $1 AND fingerprint = $2
+     LIMIT 1`,
+    [row.id, fingerprint],
+  );
+
+  if (existing.rows.length) {
+    const device = existing.rows[0];
+    if (String(device.status) === "REVOKED") {
+      res.status(403).json({ message: "Device is revoked." });
+      return;
+    }
+    await pool.query(
+      `UPDATE hmis_license_devices
+       SET label = COALESCE($1, label),
+           metadata = COALESCE($2::jsonb, metadata),
+           last_seen_at = NOW()
+       WHERE id = $3`,
+      [label, metadata ? JSON.stringify(metadata) : null, device.id],
+    );
+  } else {
+    const activeDevices = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM hmis_license_devices
+       WHERE license_id = $1 AND status = 'ACTIVE'`,
+      [row.id],
+    );
+    const count = activeDevices.rows[0]?.count ?? 0;
+    if (count >= Number(row.seat_limit || 0)) {
+      res.status(403).json({ message: "Device seat limit reached." });
+      return;
+    }
+    await pool.query(
+      `INSERT INTO hmis_license_devices (license_id, fingerprint, label, status, metadata, registered_at, last_seen_at)
+       VALUES ($1, $2, $3, 'ACTIVE', $4::jsonb, NOW(), NOW())`,
+      [row.id, fingerprint, label, metadata ? JSON.stringify(metadata) : null],
+    );
+  }
+
+  res.json({ ok: true });
+});
+
+app.get("/api/hmis/licenses/devices", requireHmisProviderKey, async (req, res) => {
+  const facilityCode = normalizeFacilityCode(req.query?.facilityCode);
+  const licenseId = String(req.query?.licenseId || "").trim();
+  const status = String(req.query?.status || "").trim().toUpperCase() || null;
+  if (!facilityCode || !licenseId) {
+    res.status(400).json({ message: "facilityCode and licenseId are required." });
+    return;
+  }
+
+  const license = await pool.query(
+    `SELECT id
+     FROM hmis_licenses
+     WHERE id = $1 AND facility_code = $2
+     LIMIT 1`,
+    [licenseId, facilityCode],
+  );
+  if (!license.rows.length) {
+    res.status(400).json({ message: "License not found." });
+    return;
+  }
+
+  const values = [licenseId];
+  let where = "WHERE license_id = $1";
+  if (status === "ACTIVE" || status === "REVOKED") {
+    where += " AND status = $2";
+    values.push(status);
+  }
+  const { rows } = await pool.query(
+    `SELECT fingerprint, label, status, last_seen_at, registered_at, metadata
+     FROM hmis_license_devices
+     ${where}
+     ORDER BY registered_at DESC
+     LIMIT 1000`,
+    values,
+  );
+  res.json(rows);
+});
+
 app.get("/api/admin/overview", authMiddleware, requireAdmin, async (_req, res) => {
   const users = await pool.query("SELECT COUNT(*)::int AS count FROM site_users WHERE deleted_at IS NULL");
   const demoPending = await pool.query(
@@ -845,6 +1253,560 @@ app.patch("/api/admin/license-requests/:id", authMiddleware, requireAdmin, async
   res.json({ ok: true });
 });
 
+app.get("/api/license-requests/:id/messages", authMiddleware, async (req, res) => {
+  const requestId = String(req.params.id || "").trim();
+  if (!requestId) {
+    res.status(400).json({ message: "Invalid request id." });
+    return;
+  }
+
+  const owned = await pool.query(`SELECT id FROM license_requests WHERE id = $1 AND user_id = $2 LIMIT 1`, [
+    requestId,
+    req.user.id,
+  ]);
+  if (!owned.rowCount) {
+    res.status(404).json({ message: "License request not found." });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT id, sender_role, message, created_at
+     FROM license_request_messages
+     WHERE request_id = $1
+     ORDER BY created_at ASC
+     LIMIT 500`,
+    [requestId],
+  );
+  res.json(rows);
+});
+
+app.post("/api/license-requests/:id/messages", authMiddleware, async (req, res) => {
+  const requestId = String(req.params.id || "").trim();
+  const message = String(req.body?.message || "").trim();
+  if (!requestId) {
+    res.status(400).json({ message: "Invalid request id." });
+    return;
+  }
+  if (!message) {
+    res.status(400).json({ message: "Message is required." });
+    return;
+  }
+  if (message.length > 2000) {
+    res.status(400).json({ message: "Message too long (max 2000 characters)." });
+    return;
+  }
+
+  const owned = await pool.query(`SELECT id FROM license_requests WHERE id = $1 AND user_id = $2 LIMIT 1`, [
+    requestId,
+    req.user.id,
+  ]);
+  if (!owned.rowCount) {
+    res.status(404).json({ message: "License request not found." });
+    return;
+  }
+
+  const insert = await pool.query(
+    `INSERT INTO license_request_messages (request_id, sender_user_id, sender_role, message, created_at)
+     VALUES ($1, $2, 'user', $3, NOW())
+     RETURNING id, sender_role, message, created_at`,
+    [requestId, req.user.id, message],
+  );
+  res.json(insert.rows[0]);
+});
+
+app.get("/api/admin/license-requests/:id/messages", authMiddleware, requireAdmin, async (req, res) => {
+  const requestId = String(req.params.id || "").trim();
+  if (!requestId) {
+    res.status(400).json({ message: "Invalid request id." });
+    return;
+  }
+  const exists = await pool.query(`SELECT id FROM license_requests WHERE id = $1 LIMIT 1`, [requestId]);
+  if (!exists.rowCount) {
+    res.status(404).json({ message: "License request not found." });
+    return;
+  }
+  const { rows } = await pool.query(
+    `SELECT id, sender_role, message, created_at
+     FROM license_request_messages
+     WHERE request_id = $1
+     ORDER BY created_at ASC
+     LIMIT 500`,
+    [requestId],
+  );
+  res.json(rows);
+});
+
+app.post("/api/admin/license-requests/:id/messages", authMiddleware, requireAdmin, async (req, res) => {
+  const requestId = String(req.params.id || "").trim();
+  const message = String(req.body?.message || "").trim();
+  if (!requestId) {
+    res.status(400).json({ message: "Invalid request id." });
+    return;
+  }
+  if (!message) {
+    res.status(400).json({ message: "Message is required." });
+    return;
+  }
+  if (message.length > 2000) {
+    res.status(400).json({ message: "Message too long (max 2000 characters)." });
+    return;
+  }
+  const exists = await pool.query(`SELECT id FROM license_requests WHERE id = $1 LIMIT 1`, [requestId]);
+  if (!exists.rowCount) {
+    res.status(404).json({ message: "License request not found." });
+    return;
+  }
+  const insert = await pool.query(
+    `INSERT INTO license_request_messages (request_id, sender_user_id, sender_role, message, created_at)
+     VALUES ($1, $2, 'admin', $3, NOW())
+     RETURNING id, sender_role, message, created_at`,
+    [requestId, req.user?.id || null, message],
+  );
+  res.json(insert.rows[0]);
+});
+
+app.get("/api/admin/hmis/modules", authMiddleware, requireAdmin, async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, key, name, description, category, price_kes, active, sort_order, created_at, updated_at
+     FROM hmis_modules
+     ORDER BY sort_order ASC, id ASC`,
+  );
+  res.json(rows);
+});
+
+app.patch("/api/admin/hmis/modules/:id", authMiddleware, requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id) || id <= 0) {
+    res.status(400).json({ message: "Invalid module id." });
+    return;
+  }
+  const payload = req.body || {};
+  const allowed = ["name", "description", "category", "price_kes", "active", "sort_order"];
+  const updates = [];
+  const values = [];
+  let idx = 1;
+  for (const key of allowed) {
+    if (payload[key] !== undefined) {
+      updates.push(`${key} = $${idx++}`);
+      values.push(payload[key]);
+    }
+  }
+  if (!updates.length) {
+    res.status(400).json({ message: "No updates supplied." });
+    return;
+  }
+  updates.push(`updated_at = NOW()`);
+  values.push(id);
+  const { rows } = await pool.query(
+    `UPDATE hmis_modules SET ${updates.join(", ")} WHERE id = $${idx} RETURNING *`,
+    values,
+  );
+  res.json(rows[0] || null);
+});
+
+app.get("/api/admin/hmis/plans", authMiddleware, requireAdmin, async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT key, name, price_kes, billing_period, description, features, highlight, enterprise, active, sort_order
+     FROM hmis_pricing_plans
+     ORDER BY sort_order ASC, key ASC`,
+  );
+  res.json(rows);
+});
+
+app.patch("/api/admin/hmis/plans/:key", authMiddleware, requireAdmin, async (req, res) => {
+  const planKey = String(req.params.key || "").trim().toLowerCase();
+  if (!planKey) {
+    res.status(400).json({ message: "Invalid plan key." });
+    return;
+  }
+  const payload = req.body || {};
+  const allowed = [
+    "name",
+    "price_kes",
+    "billing_period",
+    "description",
+    "features",
+    "highlight",
+    "enterprise",
+    "active",
+    "sort_order",
+  ];
+  const updates = [];
+  const values = [];
+  let idx = 1;
+  for (const key of allowed) {
+    if (payload[key] !== undefined) {
+      if (key === "features") {
+        updates.push(`${key} = $${idx++}::jsonb`);
+        values.push(JSON.stringify(payload[key] || []));
+        continue;
+      }
+      updates.push(`${key} = $${idx++}`);
+      values.push(payload[key]);
+    }
+  }
+  if (!updates.length) {
+    res.status(400).json({ message: "No updates supplied." });
+    return;
+  }
+  updates.push(`updated_at = NOW()`);
+  values.push(planKey);
+  const { rows } = await pool.query(
+    `UPDATE hmis_pricing_plans SET ${updates.join(", ")} WHERE key = $${idx} RETURNING *`,
+    values,
+  );
+  res.json(rows[0] || null);
+});
+
+app.get("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, res) => {
+  const facilityCode = normalizeFacilityCode(req.query?.facility_code || req.query?.facilityCode || "");
+  const values = [];
+  let where = "";
+  if (facilityCode) {
+    where = "WHERE facility_code = $1";
+    values.push(facilityCode);
+  }
+  const { rows } = await pool.query(
+    `SELECT id, facility_code, key_suffix, facility_location, status, expires_at, seat_limit, enabled_module_ids, issued_to_org, issued_to_email, admin_note, created_at, updated_at
+     FROM hmis_licenses
+     ${where}
+     ORDER BY created_at DESC
+     LIMIT 200`,
+    values,
+  );
+  res.json(rows);
+});
+
+app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, res) => {
+  const payload = req.body || {};
+  const facilityCode = normalizeFacilityCode(payload.facilityCode || payload.facility_code);
+  if (!facilityCode) {
+    res.status(400).json({ message: "facilityCode is required." });
+    return;
+  }
+
+  const keySuffix = normalizeKeySuffix(payload.keySuffix || payload.key_suffix || payload.hospitalCode || payload.hospital_code);
+  if (!keySuffix || keySuffix.length !== 4) {
+    res.status(400).json({ message: "hospitalCode (4 characters) is required." });
+    return;
+  }
+
+  try {
+    requireLicenseKeyEncryptionKey();
+  } catch (e) {
+    res.status(500).json({
+      message:
+        e?.message ||
+        "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
+    });
+    return;
+  }
+
+  const seatLimit = Math.max(1, Math.min(500, Number(payload.seatLimit || payload.seat_limit || 10)));
+  const isDemo = Boolean(payload.demo || payload.isDemo || payload.is_demo);
+  const durationDays = isDemo ? 7 : Number(payload.durationDays || payload.duration_days || 30);
+  const expiresAt = payload.expiresAt || payload.expires_at;
+  const expiry =
+    expiresAt && !isDemo
+      ? new Date(String(expiresAt))
+      : new Date(Date.now() + (Number.isFinite(durationDays) ? durationDays : 30) * 24 * 60 * 60 * 1000);
+
+  if (!Number.isFinite(expiry.getTime())) {
+    res.status(400).json({ message: "Invalid expiresAt." });
+    return;
+  }
+
+  const enabledModuleIds = Array.from(
+    new Set(
+      (Array.isArray(payload.enabledModuleIds)
+        ? payload.enabledModuleIds
+        : Array.isArray(payload.enabled_module_ids)
+          ? payload.enabled_module_ids
+          : [])
+        .map((v) => Number(v))
+        .filter((v) => Number.isFinite(v) && v > 0),
+    ),
+  ).sort((a, b) => a - b);
+
+  const key = generateLicenseKey({ suffix: keySuffix });
+  const hash = await hashPassword(key.raw);
+  const enc = (() => {
+    try {
+      return JSON.stringify(encryptLicenseKey({ licenseKeyRaw: key.raw, aad: facilityCode }));
+    } catch {
+      return null;
+    }
+  })();
+  const issuedToOrg = payload.issuedToOrg || payload.issued_to_org || null;
+  const issuedToEmail = payload.issuedToEmail || payload.issued_to_email || null;
+  const adminNoteRaw = payload.adminNote || payload.admin_note || null;
+  const adminNote =
+    isDemo && !String(adminNoteRaw || "").toUpperCase().includes("DEMO")
+      ? `${adminNoteRaw ? String(adminNoteRaw).trim() : ""}${adminNoteRaw ? " " : ""}[DEMO]`.trim()
+      : adminNoteRaw;
+  const facilityLocation = payload.facilityLocation || payload.facility_location || payload.location || null;
+  const licenseRequestId = payload.licenseRequestId || payload.license_request_id || null;
+  const issuedToUserId = payload.issuedToUserId || payload.issued_to_user_id || null;
+  const resolvedIssuedUserId = (() => {
+    if (issuedToUserId && isUuid(issuedToUserId)) return String(issuedToUserId).trim();
+    return null;
+  })();
+  const resolvedRequestId = (() => {
+    if (licenseRequestId && isUuid(licenseRequestId)) return String(licenseRequestId).trim();
+    return null;
+  })();
+
+  const autoIssuedUserId = (() => {
+    const email = issuedToEmail ? String(issuedToEmail).trim().toLowerCase() : "";
+    return email ? email : null;
+  })();
+  let issuedUserIdFinal = resolvedIssuedUserId;
+  if (!issuedUserIdFinal && autoIssuedUserId) {
+    const userLookup = await pool.query(`SELECT id FROM site_users WHERE email = $1 AND deleted_at IS NULL LIMIT 1`, [
+      autoIssuedUserId,
+    ]);
+    issuedUserIdFinal = userLookup.rows[0]?.id || null;
+  }
+
+	 const { rows } = await pool.query(
+	    `INSERT INTO hmis_licenses
+	      (facility_code, key_suffix, facility_location, license_key_hash, license_key_enc, status, expires_at, seat_limit, enabled_module_ids,
+	       issued_to_org, issued_to_email, admin_note, issued_to_user_id, license_request_id, created_by, created_at, updated_at)
+	     VALUES ($1, $2, $3, $4, $5, 'ACTIVE', $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW())
+	     RETURNING id, facility_code, key_suffix, facility_location, status, expires_at, seat_limit, enabled_module_ids`,
+	    [
+	      facilityCode,
+	      keySuffix,
+      facilityLocation ? String(facilityLocation).trim() : null,
+      hash,
+      enc,
+      expiry.toISOString(),
+      seatLimit,
+      enabledModuleIds,
+      issuedToOrg ? String(issuedToOrg).trim() : null,
+      issuedToEmail ? String(issuedToEmail).trim().toLowerCase() : null,
+      adminNote ? String(adminNote).trim() : null,
+      issuedUserIdFinal,
+      resolvedRequestId,
+      req.user?.id || null,
+    ],
+  );
+
+  res.json({
+    ...rows[0],
+    licenseKey: key.formatted,
+  });
+});
+
+app.get("/api/admin/hmis/licenses/:id/key", authMiddleware, requireAdmin, async (req, res) => {
+  const id = String(req.params.id || "").trim();
+  if (!id) {
+    res.status(400).json({ message: "Invalid license id." });
+    return;
+  }
+
+  try {
+    requireLicenseKeyEncryptionKey();
+  } catch (e) {
+    res.status(500).json({
+      message:
+        e?.message ||
+        "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
+    });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT id, facility_code, key_suffix, license_key_enc
+     FROM hmis_licenses
+     WHERE id = $1
+     LIMIT 1`,
+    [id],
+  );
+  const row = rows[0] || null;
+  if (!row) {
+    res.status(404).json({ message: "License not found." });
+    return;
+  }
+  if (!row.license_key_enc) {
+    res.status(404).json({
+      message:
+        "This license was created before encrypted key storage was enabled. Rotate the key once to generate and store a new key.",
+      code: "NO_STORED_KEY",
+    });
+    return;
+  }
+
+  try {
+    const raw = decryptLicenseKey({ payload: row.license_key_enc });
+    const normalized = normalizeLicenseKey(raw);
+    res.json({
+      id: row.id,
+      facility_code: row.facility_code,
+      key_suffix: row.key_suffix,
+      licenseKey: normalized,
+    });
+  } catch (e) {
+    res.status(500).json({ message: e?.message || "Unable to decrypt stored license key." });
+  }
+});
+
+app.patch("/api/admin/hmis/licenses/:id", authMiddleware, requireAdmin, async (req, res) => {
+  const id = String(req.params.id || "").trim();
+  if (!id) {
+    res.status(400).json({ message: "Invalid license id." });
+    return;
+  }
+  const payload = req.body || {};
+
+  const rotateKey = Boolean(payload.rotateKey || payload.rotate_key);
+  const extendModules = Boolean(payload.extendModules || payload.extend_modules);
+  const incomingKeySuffix = normalizeKeySuffix(
+    payload.keySuffix || payload.key_suffix || payload.hospitalCode || payload.hospital_code,
+  );
+  const incomingModuleIds = Array.from(
+    new Set(
+      (Array.isArray(payload.enabledModuleIds)
+        ? payload.enabledModuleIds
+        : Array.isArray(payload.enabled_module_ids)
+          ? payload.enabled_module_ids
+          : [])
+        .map((v) => Number(v))
+        .filter((v) => Number.isFinite(v) && v > 0),
+    ),
+  ).sort((a, b) => a - b);
+
+  const allowed = ["status", "expires_at", "seat_limit", "admin_note", "issued_to_org", "issued_to_email", "facility_location"];
+  const updates = [];
+  const values = [];
+  let idx = 1;
+
+  let currentForRotate = null;
+  if (rotateKey || (incomingKeySuffix && incomingKeySuffix.length === 4)) {
+    try {
+      requireLicenseKeyEncryptionKey();
+    } catch (e) {
+      res.status(500).json({
+        message:
+          e?.message ||
+          "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
+      });
+      return;
+    }
+    const found = await pool.query(`SELECT facility_code, key_suffix FROM hmis_licenses WHERE id = $1`, [id]);
+    currentForRotate = found.rows[0] || null;
+    if (!currentForRotate) {
+      res.status(404).json({ message: "License not found." });
+      return;
+    }
+  }
+
+  if (incomingKeySuffix !== undefined && String(payload.keySuffix || payload.key_suffix || payload.hospitalCode || payload.hospital_code || "").trim() !== "") {
+    if (!incomingKeySuffix || incomingKeySuffix.length !== 4) {
+      res.status(400).json({ message: "hospitalCode must be exactly 4 characters." });
+      return;
+    }
+    updates.push(`key_suffix = $${idx++}`);
+    values.push(incomingKeySuffix);
+  }
+
+  for (const key of allowed) {
+    if (payload[key] !== undefined) {
+      updates.push(`${key} = $${idx++}`);
+      values.push(payload[key]);
+    }
+  }
+
+  if (payload.expiresAt !== undefined) {
+    updates.push(`expires_at = $${idx++}`);
+    values.push(payload.expiresAt);
+  }
+  if (payload.seatLimit !== undefined) {
+    updates.push(`seat_limit = $${idx++}`);
+    values.push(payload.seatLimit);
+  }
+  if (payload.adminNote !== undefined) {
+    updates.push(`admin_note = $${idx++}`);
+    values.push(payload.adminNote);
+  }
+  if (payload.issuedToOrg !== undefined) {
+    updates.push(`issued_to_org = $${idx++}`);
+    values.push(payload.issuedToOrg);
+  }
+  if (payload.issuedToEmail !== undefined) {
+    updates.push(`issued_to_email = $${idx++}`);
+    values.push(payload.issuedToEmail);
+  }
+  if (payload.facilityLocation !== undefined) {
+    updates.push(`facility_location = $${idx++}`);
+    values.push(payload.facilityLocation ? String(payload.facilityLocation).trim() : null);
+  }
+  if (payload.location !== undefined) {
+    updates.push(`facility_location = $${idx++}`);
+    values.push(payload.location ? String(payload.location).trim() : null);
+  }
+
+  if (incomingModuleIds.length > 0) {
+    if (extendModules) {
+      updates.push(
+        `enabled_module_ids = (SELECT ARRAY(SELECT DISTINCT e FROM unnest(enabled_module_ids || $${idx++}::int[]) e ORDER BY e))`,
+      );
+      values.push(incomingModuleIds);
+    } else {
+      updates.push(`enabled_module_ids = $${idx++}`);
+      values.push(incomingModuleIds);
+    }
+  }
+
+  let issuedKey = null;
+  if (rotateKey) {
+    const fallbackSuffix = (() => {
+      const fc = String(currentForRotate?.facility_code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const tail = fc.slice(-4);
+      return tail.padStart(4, "X").slice(0, 4);
+    })();
+    const suffixToUse =
+      incomingKeySuffix && incomingKeySuffix.length === 4
+        ? incomingKeySuffix
+        : String(currentForRotate?.key_suffix || "").trim()
+          ? String(currentForRotate.key_suffix).trim()
+          : fallbackSuffix;
+    const nextKey = generateLicenseKey({ suffix: suffixToUse });
+    const hash = await hashPassword(nextKey.raw);
+    const enc = (() => {
+      try {
+        return JSON.stringify(encryptLicenseKey({ licenseKeyRaw: nextKey.raw, aad: currentForRotate?.facility_code || "" }));
+      } catch {
+        return null;
+      }
+    })();
+    updates.push(`license_key_hash = $${idx++}`);
+    values.push(hash);
+    updates.push(`license_key_enc = $${idx++}`);
+    values.push(enc);
+    issuedKey = nextKey.formatted;
+  }
+
+  if (!updates.length) {
+    res.status(400).json({ message: "No updates supplied." });
+    return;
+  }
+  updates.push(`updated_at = NOW()`);
+  values.push(id);
+
+  const { rows } = await pool.query(
+    `UPDATE hmis_licenses SET ${updates.join(", ")} WHERE id = $${idx}
+     RETURNING id, facility_code, key_suffix, facility_location, status, expires_at, seat_limit, enabled_module_ids, issued_to_org, issued_to_email, admin_note, updated_at`,
+    values,
+  );
+  const row = rows[0] || null;
+  if (!row) {
+    res.status(404).json({ message: "License not found." });
+    return;
+  }
+  res.json(issuedKey ? { ...row, licenseKey: issuedKey } : row);
+});
+
 app.get("/api/admin/announcements", authMiddleware, requireAdmin, async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, title, body, audience, pinned, created_at
@@ -899,9 +1861,11 @@ app.delete("/api/admin/announcements/:id", authMiddleware, requireAdmin, async (
 });
 
 app.get("/api/admin/users", authMiddleware, requireAdmin, async (_req, res) => {
+  const includeDeleted = String(_req.query?.include_deleted || _req.query?.includeDeleted || "") === "1";
   const { rows } = await pool.query(
     `SELECT id, email, first_name, last_name, phone, occupation, is_active, created_at, updated_at, deleted_at
      FROM site_users
+     ${includeDeleted ? "" : "WHERE deleted_at IS NULL"}
      ORDER BY created_at DESC
      LIMIT 500`,
   );
@@ -951,6 +1915,29 @@ app.patch("/api/admin/users/:id", authMiddleware, requireAdmin, async (req, res)
   values.push(id);
   await pool.query(`UPDATE site_users SET ${updates.join(", ")} WHERE id = $${idx}`, values);
   res.json({ ok: true });
+});
+
+app.delete("/api/admin/users/:id", authMiddleware, requireAdmin, async (req, res) => {
+  const { id } = req.params;
+  const userId = String(id || "").trim();
+  if (!userId) {
+    res.status(400).json({ message: "Invalid user id." });
+    return;
+  }
+  if (req.user?.id && String(req.user.id) === userId) {
+    res.status(400).json({ message: "You cannot delete your own admin account." });
+    return;
+  }
+  try {
+    const result = await pool.query("DELETE FROM site_users WHERE id = $1 RETURNING id", [userId]);
+    if (!result.rowCount) {
+      res.status(404).json({ message: "User not found." });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(409).json({ message: e?.message || "Unable to delete user." });
+  }
 });
 
 app.get("/api/admin/demo-requests", authMiddleware, requireAdmin, async (req, res) => {

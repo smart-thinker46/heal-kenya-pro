@@ -14,6 +14,7 @@ import {
   HelpCircle,
   BarChart3,
   Inbox,
+  Code2,
   LogOut,
   Menu,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const navAdmin: NavItem[] = [
   { label: "Overview", to: "/admin/overview", icon: LayoutDashboard, exact: true },
   { label: "Users", to: "/admin/users", icon: Users },
   { label: "Requests", to: "/admin/requests", icon: Inbox },
+  { label: "Modules & Pricing", to: "/admin/pricing", icon: Code2 },
   { label: "Announcements", to: "/admin/announcements", icon: Megaphone },
   { label: "Notifications", to: "/admin/notifications", icon: Bell },
   { label: "Q&A (FAQ)", to: "/admin/faqs", icon: HelpCircle },

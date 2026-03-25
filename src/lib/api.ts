@@ -26,13 +26,20 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
   });
 
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
 
   if (!res.ok) {
-    const err: ApiError = { message: data?.message || "Request failed", status: res.status };
+    const err: ApiError = { message: data?.message || text || "Request failed", status: res.status };
     throw err;
   }
-  return data as T;
+  return (data ?? (text as any)) as T;
 }
 
 export const api = {
