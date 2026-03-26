@@ -96,6 +96,7 @@ export default function AdminPricing() {
   const [revealedKey, setRevealedKey] = useState("");
   const [revealedFacilityCode, setRevealedFacilityCode] = useState("");
   const [revealedSuffix, setRevealedSuffix] = useState("");
+  const [revealedKeyStored, setRevealedKeyStored] = useState(true);
 
   useEffect(() => {
     const session = getSession();
@@ -237,6 +238,7 @@ export default function AdminPricing() {
         setRevealedKey(String(updated.licenseKey));
         setRevealedFacilityCode(String(updated?.facility_code || ""));
         setRevealedSuffix(String(updated?.key_suffix || ""));
+        setRevealedKeyStored(true);
         setKeyRevealOpen(true);
       }
       await loadLicenses();
@@ -256,6 +258,7 @@ export default function AdminPricing() {
         setRevealedKey(String(data.licenseKey));
         setRevealedFacilityCode(String(data?.facility_code || license.facility_code || ""));
         setRevealedSuffix(String(data?.key_suffix || license.key_suffix || ""));
+        setRevealedKeyStored(true);
         setKeyRevealOpen(true);
       } else {
         setError("License key is not available.");
@@ -494,6 +497,7 @@ export default function AdminPricing() {
         setRevealedKey(String(issued.licenseKey));
         setRevealedFacilityCode(facilityCode);
         setRevealedSuffix(hospitalCode);
+        setRevealedKeyStored(Boolean(issued?.licenseKeyStored ?? true));
         setKeyRevealOpen(true);
       }
       setCreateLicenseOpen(false);
@@ -1267,6 +1271,15 @@ export default function AdminPricing() {
           <div className="space-y-2">
             <Label htmlFor="licenseKeyValue">Key</Label>
             <Input id="licenseKeyValue" value={formatKeyForDisplay(revealedKey)} readOnly />
+            {!revealedKeyStored ? (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3">
+                <p className="text-xs font-bold text-destructive">Save this key now</p>
+                <p className="text-xs text-destructive/80 mt-1">
+                  Key storage is not enabled, so you won’t be able to reveal this key later from the dashboard. Configure{" "}
+                  <span className="font-semibold">HMIS_LICENSE_KEY_ENCRYPTION_KEY</span> and rotate the key once to store it.
+                </p>
+              </div>
+            ) : null}
             {revealedFacilityCode ? (
               <p className="text-xs text-muted-foreground">
                 Facility: <span className="font-semibold">{revealedFacilityCode}</span>

@@ -246,16 +246,18 @@ const getLicenseKeyEncryptionKey = () =>
       "",
   ).trim();
 
-const requireLicenseKeyEncryptionKey = () => {
+const requireLicenseKeyEncryptionKey = ({ allowMissing } = {}) => {
   const b64 = getLicenseKeyEncryptionKey();
-  if (!b64) throw new Error("HMIS license key encryption is not configured.");
+  if (!b64) {
+    if (allowMissing) return null;
+    throw new Error("HMIS license key encryption is not configured.");
+  }
   const key = Buffer.from(b64, "base64");
   if (key.length !== 32) throw new Error("HMIS license key encryption key must be 32 bytes base64.");
   return key;
 };
 
-const encryptLicenseKey = ({ licenseKeyRaw, aad }) => {
-  const key = requireLicenseKeyEncryptionKey();
+const encryptLicenseKeyInternal = ({ key, licenseKeyRaw, aad }) => {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   if (aad) cipher.setAAD(Buffer.from(String(aad), "utf8"));
@@ -268,6 +270,17 @@ const encryptLicenseKey = ({ licenseKeyRaw, aad }) => {
     tag: tag.toString("base64"),
     aad: aad ? String(aad) : null,
   };
+};
+
+const encryptLicenseKey = ({ licenseKeyRaw, aad }) => {
+  const key = requireLicenseKeyEncryptionKey();
+  return encryptLicenseKeyInternal({ key, licenseKeyRaw, aad });
+};
+
+const encryptLicenseKeyIfConfigured = ({ licenseKeyRaw, aad }) => {
+  const key = requireLicenseKeyEncryptionKey({ allowMissing: true });
+  if (!key) return null;
+  return encryptLicenseKeyInternal({ key, licenseKeyRaw, aad });
 };
 
 const decryptLicenseKey = ({ payload }) => {
@@ -1491,17 +1504,6 @@ app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, r
     return;
   }
 
-  try {
-    requireLicenseKeyEncryptionKey();
-  } catch (e) {
-    res.status(500).json({
-      message:
-        e?.message ||
-        "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
-    });
-    return;
-  }
-
   const seatLimit = Math.max(1, Math.min(500, Number(payload.seatLimit || payload.seat_limit || 10)));
   const isDemo = Boolean(payload.demo || payload.isDemo || payload.is_demo);
   const durationDays = isDemo ? 7 : Number(payload.durationDays || payload.duration_days || 30);
@@ -1530,13 +1532,18 @@ app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, r
 
   const key = generateLicenseKey({ suffix: keySuffix });
   const hash = await hashPassword(key.raw);
-  const enc = (() => {
-    try {
-      return JSON.stringify(encryptLicenseKey({ licenseKeyRaw: key.raw, aad: facilityCode }));
-    } catch {
-      return null;
-    }
-  })();
+  let enc = null;
+  try {
+    const encrypted = encryptLicenseKeyIfConfigured({ licenseKeyRaw: key.raw, aad: facilityCode });
+    enc = encrypted ? JSON.stringify(encrypted) : null;
+  } catch (e) {
+    res.status(500).json({
+      message:
+        e?.message ||
+        "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
+    });
+    return;
+  }
   const issuedToOrg = payload.issuedToOrg || payload.issued_to_org || null;
   const issuedToEmail = payload.issuedToEmail || payload.issued_to_email || null;
   const adminNoteRaw = payload.adminNote || payload.admin_note || null;
@@ -1595,6 +1602,7 @@ app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, r
   res.json({
     ...rows[0],
     licenseKey: key.formatted,
+    licenseKeyStored: Boolean(enc),
   });
 });
 
