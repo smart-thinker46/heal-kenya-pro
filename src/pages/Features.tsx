@@ -9,6 +9,7 @@ import KenyaFlag from "@/components/KenyaFlag";
 import SEO from "@/components/SEO";
 import AnimatedTagline from "@/components/AnimatedTagline";
 import { api } from "@/lib/api";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   ArrowRight,
   Brain,
@@ -44,12 +45,21 @@ const ModuleCard = ({
   tier: "blue" | "green" | "gold";
   priceKes?: number | null;
 }) => {
+  const [open, setOpen] = useState(false);
   const colors = {
     blue: { strip: "bg-primary", bg: "bg-primary/10", text: "text-primary" },
     green: { strip: "bg-accent", bg: "bg-accent/10", text: "text-accent" },
     gold: { strip: "bg-gold", bg: "bg-gold/10", text: "text-gold" },
   };
   const c = colors[tier];
+  const normalizedDesc = String(desc || "").trim().replace(/\s+/g, " ");
+  const previewDesc = (() => {
+    if (!normalizedDesc) return "Explore this HMIS module.";
+    const idx = normalizedDesc.indexOf(". ");
+    if (idx !== -1 && idx < 140) return normalizedDesc.slice(0, idx + 1);
+    if (normalizedDesc.length <= 140) return normalizedDesc;
+    return `${normalizedDesc.slice(0, 140).trim()}…`;
+  })();
   return (
     <div className="bg-card rounded-2xl border border-border p-5 card-hover relative overflow-hidden group">
       <div className={`absolute left-0 top-0 bottom-0 w-1 ${c.strip} group-hover:w-1.5 transition-all`} />
@@ -66,7 +76,22 @@ const ModuleCard = ({
               </span>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+          {!open ? <p className="text-xs text-muted-foreground leading-relaxed">{previewDesc}</p> : null}
+          <Collapsible open={open} onOpenChange={setOpen}>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                About
+              </span>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs font-bold">
+                  {open ? "Less" : "More"}
+                </Button>
+              </CollapsibleTrigger>
+            </div>
+            <CollapsibleContent className="mt-2 rounded-xl border border-border bg-background/50 p-3">
+              <p className="text-xs text-muted-foreground leading-relaxed">{normalizedDesc || previewDesc}</p>
+            </CollapsibleContent>
+          </Collapsible>
           {Number.isFinite(Number(priceKes)) ? (
             <p className="text-[11px] font-bold text-muted-foreground mt-2">
               KES {Number(priceKes).toLocaleString("en-KE")} / month
