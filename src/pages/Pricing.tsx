@@ -105,6 +105,25 @@ const faqs = [
   { q: "What payment methods do you accept?", a: "We accept M-Pesa, bank transfer, credit/debit cards, and purchase orders for Enterprise clients." },
 ];
 
+const normalizePlanFeatures = (
+  value: any,
+  fallback: { text: string; included: boolean }[],
+) => {
+  if (!Array.isArray(value)) return fallback;
+  const cleaned = value
+    .map((item) => {
+      if (!item) return null;
+      if (typeof item === "string") return { text: item, included: true };
+      if (typeof item !== "object") return null;
+      const text = String(item.text ?? item.label ?? "").trim();
+      if (!text) return null;
+      const included = item.included === undefined ? true : Boolean(item.included);
+      return { text, included };
+    })
+    .filter(Boolean) as { text: string; included: boolean }[];
+  return cleaned.length ? cleaned : fallback;
+};
+
 const moduleCatalogFallback = [
   {
     id: 1,
@@ -175,6 +194,7 @@ const Pricing = () => {
   const [modules, setModules] = useState<HmisModule[]>([]);
   const [plans, setPlans] = useState<HmisPlan[]>([]);
   const [moduleQuery, setModuleQuery] = useState("");
+  const [expandedModules, setExpandedModules] = useState<number[]>([]);
   const [organization, setOrganization] = useState("");
   const [facilitySize, setFacilitySize] = useState("");
   const [contactName, setContactName] = useState("");
@@ -221,6 +241,7 @@ const Pricing = () => {
         price: nextPrice,
         period: template.key === "basic" ? template.period : nextPeriod,
         desc: remote?.description || template.desc,
+        features: normalizePlanFeatures(remote?.features, template.features),
         highlight: typeof remote?.highlight === "boolean" ? remote.highlight : template.highlight,
         enterprise: typeof remote?.enterprise === "boolean" ? remote.enterprise : template.enterprise,
       };
@@ -263,6 +284,10 @@ const Pricing = () => {
 
   const clearModules = () => {
     setSelectedModules([]);
+  };
+
+  const toggleModuleDetails = (id: number) => {
+    setExpandedModules((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   useEffect(() => {
@@ -441,6 +466,7 @@ const Pricing = () => {
                 <div className="mt-4 grid sm:grid-cols-2 gap-3">
                   {filteredModules.map((module) => {
                     const checked = selectedModules.includes(module.id);
+                    const expanded = expandedModules.includes(module.id);
                     return (
                       <label
                         key={module.id}
@@ -460,14 +486,25 @@ const Pricing = () => {
                           <div className="text-sm font-semibold text-card-foreground">
                             {module.name}
                           </div>
-                          {module.description ? (
-                            <div className="text-xs text-muted-foreground mt-1">
-                              {module.description}
-                            </div>
-                          ) : null}
                           <div className="text-xs font-semibold text-primary mt-2">
                             KES {Number(module.price_kes || 0).toLocaleString("en-KE")} / month
                           </div>
+                          <button
+                            type="button"
+                            className="mt-2 text-xs font-semibold text-primary hover:underline"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              toggleModuleDetails(module.id);
+                            }}
+                          >
+                            {expanded ? "Show less" : "Know more"}
+                          </button>
+                          {expanded ? (
+                            <div className="mt-2 rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+                              {module.description || "Summary coming soon for this module."}
+                            </div>
+                          ) : null}
                         </div>
                       </label>
                     );
@@ -646,16 +683,14 @@ const Pricing = () => {
                   </div>
                   <p className="text-sm text-muted-foreground mb-6">{plan.desc}</p>
                   <ul className="space-y-3 mb-8 flex-1">
-                    {plan.features.map((f) => (
-                      <li key={f.text} className="flex items-center gap-2.5 text-sm">
-                        {f.included ? (
+                    {plan.features
+                      .filter((f) => f.included)
+                      .map((f) => (
+                        <li key={f.text} className="flex items-center gap-2.5 text-sm">
                           <CheckCircle2 size={16} className="text-accent shrink-0" />
-                        ) : (
-                          <X size={16} className="text-muted-foreground/40 shrink-0" />
-                        )}
-                        <span className={f.included ? "text-card-foreground" : "text-muted-foreground/50"}>{f.text}</span>
-                      </li>
-                    ))}
+                          <span className="text-card-foreground">{f.text}</span>
+                        </li>
+                      ))}
                   </ul>
                   <Link to="/contact">
                     <Button variant={plan.highlight ? "cta" : "cta-outline"} className="w-full">

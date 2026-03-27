@@ -317,19 +317,19 @@ const formatLicenseKey = (raw) =>
   String(raw || "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 16);
+    .slice(0, 32);
 
 const generateLicenseKey = ({ suffix } = {}) => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const keySuffix = suffix ? normalizeKeySuffix(suffix) : "";
   const suffixLength = keySuffix ? keySuffix.length : 0;
-  const prefixLength = Math.max(0, 16 - suffixLength);
-  const bytes = crypto.randomBytes(16);
+  const prefixLength = Math.max(0, 32 - suffixLength);
+  const bytes = crypto.randomBytes(32);
   let raw = "";
   for (let i = 0; i < prefixLength; i += 1) {
     raw += chars[bytes[i] % chars.length];
   }
-  raw = `${raw}${keySuffix}`.slice(0, 16);
+  raw = `${raw}${keySuffix}`.slice(0, 32);
   const normalized = normalizeLicenseKey(raw);
   return { raw: normalized, formatted: formatLicenseKey(normalized) };
 };
@@ -1473,21 +1473,54 @@ app.patch("/api/admin/hmis/plans/:key", authMiddleware, requireAdmin, async (req
 
 app.get("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, res) => {
   const facilityCode = normalizeFacilityCode(req.query?.facility_code || req.query?.facilityCode || "");
+  const includeKey =
+    String(req.query?.include_key || req.query?.includeKey || "").trim() === "1";
   const values = [];
   let where = "";
   if (facilityCode) {
     where = "WHERE facility_code = $1";
     values.push(facilityCode);
   }
+  if (includeKey) {
+    try {
+      requireLicenseKeyEncryptionKey();
+    } catch (e) {
+      res.status(500).json({
+        message:
+          e?.message ||
+          "HMIS license key encryption is not configured. Set HMIS_LICENSE_KEY_ENCRYPTION_KEY (base64 32 bytes).",
+      });
+      return;
+    }
+  }
   const { rows } = await pool.query(
     `SELECT id, facility_code, key_suffix, facility_location, status, expires_at, seat_limit, enabled_module_ids, issued_to_org, issued_to_email, admin_note, created_at, updated_at
+            ${includeKey ? ", license_key_enc" : ""}
      FROM hmis_licenses
      ${where}
      ORDER BY created_at DESC
      LIMIT 200`,
     values,
   );
-  res.json(rows);
+  if (!includeKey) {
+    res.json(rows);
+    return;
+  }
+
+  const out = rows.map((row) => {
+    let licenseKey = null;
+    if (row.license_key_enc) {
+      try {
+        licenseKey = normalizeLicenseKey(decryptLicenseKey({ payload: row.license_key_enc }));
+      } catch {
+        licenseKey = null;
+      }
+    }
+    const { license_key_enc: _ignored, ...rest } = row;
+    return { ...rest, licenseKey };
+  });
+
+  res.json(out);
 });
 
 app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, res) => {
@@ -1534,8 +1567,8 @@ app.post("/api/admin/hmis/licenses", authMiddleware, requireAdmin, async (req, r
   const hash = await hashPassword(key.raw);
   let enc = null;
   try {
-    const encrypted = encryptLicenseKeyIfConfigured({ licenseKeyRaw: key.raw, aad: facilityCode });
-    enc = encrypted ? JSON.stringify(encrypted) : null;
+    const encrypted = encryptLicenseKey({ licenseKeyRaw: key.raw, aad: facilityCode });
+    enc = JSON.stringify(encrypted);
   } catch (e) {
     res.status(500).json({
       message:

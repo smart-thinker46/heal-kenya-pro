@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { isAdminUser } from "@/utils/admin";
 import AdminShell from "@/components/AdminShell";
+import ReactQuill from "react-quill";
+import "react-quill/dist/quill.snow.css";
 import {
   Plus, Edit, Trash2, Eye, EyeOff, Loader2, Save, X,
 } from "lucide-react";
@@ -39,6 +41,41 @@ const AdminBlog = () => {
     author_name: "MediLink Team",
     published: false,
   });
+
+  const editorModules = useMemo(
+    () => ({
+      toolbar: [
+        [{ header: [1, 2, 3, 4, false] }],
+        [{ size: ["small", false, "large", "huge"] }],
+        ["bold", "italic", "underline", "strike"],
+        [{ color: [] }, { background: [] }],
+        [{ list: "ordered" }, { list: "bullet" }],
+        [{ align: [] }],
+        ["link", "image"],
+        ["clean"],
+      ],
+    }),
+    [],
+  );
+
+  const editorFormats = useMemo(
+    () => [
+      "header",
+      "size",
+      "bold",
+      "italic",
+      "underline",
+      "strike",
+      "color",
+      "background",
+      "list",
+      "bullet",
+      "align",
+      "link",
+      "image",
+    ],
+    [],
+  );
 
   useEffect(() => {
     const session = getSession();
@@ -200,14 +237,19 @@ const AdminBlog = () => {
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-card-foreground mb-1.5 block">Content * (HTML supported)</label>
-              <textarea
-                rows={12}
-                value={form.content}
-                onChange={(e) => setForm({ ...form, content: e.target.value })}
-                className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-y font-mono"
-                placeholder="<p>Write your blog post content here...</p>"
-              />
+              <label className="text-sm font-medium text-card-foreground mb-1.5 block">
+                Content *
+              </label>
+              <div className="rounded-xl border border-input bg-background">
+                <ReactQuill
+                  theme="snow"
+                  value={form.content}
+                  onChange={(value) => setForm({ ...form, content: value })}
+                  modules={editorModules}
+                  formats={editorFormats}
+                  placeholder="Write your blog post content here..."
+                />
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2 cursor-pointer">

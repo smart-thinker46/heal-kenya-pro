@@ -37,6 +37,7 @@ type HmisPlan = {
   price_kes: number | null;
   billing_period: string;
   description: string | null;
+  features?: any;
   highlight: boolean;
   enterprise: boolean;
   active: boolean;
@@ -55,6 +56,7 @@ type HmisLicense = {
   issued_to_org: string | null;
   issued_to_email: string | null;
   admin_note: string | null;
+  licenseKey?: string | null;
 };
 
 export default function AdminPricing() {
@@ -66,6 +68,7 @@ export default function AdminPricing() {
   const [error, setError] = useState<string | null>(null);
   const [modules, setModules] = useState<HmisModule[]>([]);
   const [plans, setPlans] = useState<HmisPlan[]>([]);
+  const [planFeatureText, setPlanFeatureText] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [savingId, setSavingId] = useState<string | number | null>(null);
   const [licenseFacilityQuery, setLicenseFacilityQuery] = useState("");
@@ -134,6 +137,19 @@ export default function AdminPricing() {
   }, [ready]);
 
   useEffect(() => {
+    if (!plans.length) return;
+    setPlanFeatureText((prev) => {
+      const next = { ...prev };
+      for (const plan of plans) {
+        if (next[plan.key] === undefined) {
+          next[plan.key] = formatPlanFeatures(plan.features);
+        }
+      }
+      return next;
+    });
+  }, [plans]);
+
+  useEffect(() => {
     if (!ready) return;
     const params = new URLSearchParams(location.search || "");
     if (params.get("createLicense") !== "1") return;
@@ -187,6 +203,43 @@ export default function AdminPricing() {
     setPlans((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   };
 
+  function formatPlanFeatures(features: any) {
+    if (!Array.isArray(features)) return "";
+    return features
+      .map((item) => {
+        if (typeof item === "string") return `+ ${item}`;
+        if (!item || typeof item !== "object") return "";
+        const text = String(item.text ?? item.label ?? "").trim();
+        if (!text) return "";
+        const included = item.included === undefined ? true : Boolean(item.included);
+        return `${included ? "+" : "-"} ${text}`.trim();
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  function parsePlanFeatures(value: string) {
+    return String(value || "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        let included = true;
+        let text = line;
+        if (line.startsWith("-") || line.startsWith("!")) {
+          included = false;
+          text = line.replace(/^[-!]\s*/, "");
+        } else if (line.startsWith("+") || line.startsWith("✓")) {
+          included = true;
+          text = line.replace(/^[+✓]\s*/, "");
+        }
+        text = text.trim();
+        if (!text) return null;
+        return { text, included };
+      })
+      .filter(Boolean);
+  }
+
   const savePlan = async (plan: HmisPlan) => {
     setSavingId(plan.key);
     setError(null);
@@ -196,6 +249,7 @@ export default function AdminPricing() {
         price_kes: plan.price_kes === null ? null : Number(plan.price_kes || 0),
         billing_period: plan.billing_period,
         description: plan.description,
+        features: Array.isArray(plan.features) ? plan.features : [],
         highlight: Boolean(plan.highlight),
         enterprise: Boolean(plan.enterprise),
         active: Boolean(plan.active),
@@ -215,9 +269,10 @@ export default function AdminPricing() {
     setSavingId("licenses");
     setError(null);
     try {
-      const qs = licenseFacilityQuery.trim()
-        ? `?facility_code=${encodeURIComponent(licenseFacilityQuery.trim())}`
+      const base = licenseFacilityQuery.trim()
+        ? `facility_code=${encodeURIComponent(licenseFacilityQuery.trim())}`
         : "";
+      const qs = base ? `?${base}&include_key=1` : "?include_key=1";
       const list = await api.get<HmisLicense[]>(`/admin/hmis/licenses${qs}`);
       setLicenses(Array.isArray(list) ? list : []);
     } catch (e: any) {
@@ -378,7 +433,7 @@ export default function AdminPricing() {
     String(value || "")
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
-      .slice(0, 16)
+      .slice(0, 32)
       .replace(/(.{4})/g, "$1-")
       .replace(/-$/, "");
 
@@ -693,13 +748,15 @@ export default function AdminPricing() {
       ) : tab === "plans" ? (
         <div className="mt-6 space-y-4">
           <div className="overflow-auto rounded-2xl border border-border bg-card">
-            <table className="min-w-[980px] w-full text-sm">
+            <table className="min-w-[1400px] w-full text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
                   <th className="text-left px-4 py-3">Key</th>
                   <th className="text-left px-4 py-3">Name</th>
                   <th className="text-left px-4 py-3">Price (KES)</th>
                   <th className="text-left px-4 py-3">Period</th>
+                  <th className="text-left px-4 py-3">Description</th>
+                  <th className="text-left px-4 py-3">Features</th>
                   <th className="text-left px-4 py-3">Active</th>
                   <th className="text-right px-4 py-3">Action</th>
                 </tr>
@@ -732,6 +789,25 @@ export default function AdminPricing() {
                         className="w-[140px] rounded-lg border border-border bg-background px-2 py-1 text-sm"
                         value={p.billing_period || "month"}
                         onChange={(e) => updatePlanField(p.key, { billing_period: e.target.value })}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <textarea
+                        className="w-[220px] min-h-[72px] rounded-lg border border-border bg-background px-2 py-2 text-sm"
+                        value={p.description || ""}
+                        onChange={(e) => updatePlanField(p.key, { description: e.target.value })}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <textarea
+                        className="w-[260px] min-h-[100px] rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                        placeholder="+ Included feature\n- Not included feature"
+                        value={planFeatureText[p.key] ?? formatPlanFeatures(p.features)}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setPlanFeatureText((prev) => ({ ...prev, [p.key]: next }));
+                          updatePlanField(p.key, { features: parsePlanFeatures(next) });
+                        }}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -801,9 +877,10 @@ export default function AdminPricing() {
                     </td>
                     <td className="px-4 py-3 font-semibold">{l.facility_code}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{l.facility_location || "-"}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {"XXXX-XXXX-XXXX-"}
-                      <span className="font-semibold">{String(l.key_suffix || "").toUpperCase()}</span>
+                    <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
+                      {l.licenseKey
+                        ? formatKeyForDisplay(l.licenseKey)
+                        : `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-${String(l.key_suffix || "").toUpperCase()}`}
                     </td>
                     <td className="px-4 py-3">{l.status}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
@@ -1086,7 +1163,7 @@ export default function AdminPricing() {
                 maxLength={4}
                 onChange={(e) => setCreateHospitalCode(normalizeSuffix(e.target.value))}
               />
-              <p className="text-xs text-muted-foreground">License keys are 16 characters and end with this code.</p>
+              <p className="text-xs text-muted-foreground">License keys are 32 characters and end with this code.</p>
             </div>
           </div>
 
