@@ -1877,6 +1877,20 @@ app.patch("/api/admin/hmis/licenses/:id", authMiddleware, requireAdmin, async (r
   res.json(issuedKey ? { ...row, licenseKey: issuedKey } : row);
 });
 
+app.delete("/api/admin/hmis/licenses/:id", authMiddleware, requireAdmin, async (req, res) => {
+  const id = String(req.params.id || "").trim();
+  if (!id) {
+    res.status(400).json({ message: "Invalid license id." });
+    return;
+  }
+  const result = await pool.query(`DELETE FROM hmis_licenses WHERE id = $1 RETURNING id`, [id]);
+  if (!result.rowCount) {
+    res.status(404).json({ message: "License not found." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 app.get("/api/admin/announcements", authMiddleware, requireAdmin, async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, title, body, audience, pinned, created_at

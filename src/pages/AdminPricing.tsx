@@ -345,6 +345,21 @@ export default function AdminPricing() {
     }
   };
 
+  const deleteLicense = async (license: HmisLicense) => {
+    const ok = window.confirm(`Delete license for ${license.facility_code}? This cannot be undone.`);
+    if (!ok) return;
+    setSavingId(license.id);
+    setError(null);
+    try {
+      await api.del(`/admin/hmis/licenses/${license.id}`);
+      await loadLicenses();
+    } catch (e: any) {
+      setError(e?.message || "Unable to delete license.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const openLicenseEditor = (license: HmisLicense) => {
     setEditingLicense(license);
     setLicenseSeatLimit(String(license.seat_limit ?? 10));
@@ -906,6 +921,14 @@ export default function AdminPricing() {
                         disabled={savingId === l.id}
                       >
                         View Key
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => deleteLicense(l)}
+                        disabled={savingId === l.id}
+                      >
+                        Delete
                       </Button>
                       {String(l.status || "").toUpperCase() === "REVOKED" ? (
                         <Button
