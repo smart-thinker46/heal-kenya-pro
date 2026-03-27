@@ -31,6 +31,8 @@ const AdminBlog = () => {
   const [editing, setEditing] = useState<BlogPost | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState("");
 
   const [form, setForm] = useState({
     title: "",
@@ -149,6 +151,27 @@ const AdminBlog = () => {
     fetchPosts();
   };
 
+  const uploadCoverImage = async (file: File) => {
+    setCoverUploadError("");
+    setCoverUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const uploaded = await api.post<{ url: string }>("/admin/blog/cover-image", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      if (uploaded?.url) {
+        setForm((prev) => ({ ...prev, cover_image_url: uploaded.url }));
+      } else {
+        setCoverUploadError("Upload failed. No URL returned.");
+      }
+    } catch (e: any) {
+      setCoverUploadError(e?.message || "Upload failed.");
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this post?")) return;
     await api.del(`/admin/blog/${id}`);
@@ -224,6 +247,35 @@ const AdminBlog = () => {
                   className="w-full bg-background border border-input rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   placeholder="https://..."
                 />
+                <div className="mt-2 flex items-center gap-3">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) uploadCoverImage(file);
+                      e.currentTarget.value = "";
+                    }}
+                    className="text-xs text-muted-foreground"
+                  />
+                  {coverUploading && (
+                    <span className="text-xs text-muted-foreground flex items-center gap-2">
+                      <Loader2 size={14} className="animate-spin" /> Uploading...
+                    </span>
+                  )}
+                </div>
+                {coverUploadError ? (
+                  <p className="text-xs text-destructive mt-2">{coverUploadError}</p>
+                ) : null}
+                {form.cover_image_url ? (
+                  <div className="mt-3">
+                    <img
+                      src={form.cover_image_url}
+                      alt="Cover preview"
+                      className="h-40 w-full rounded-xl object-cover border border-border"
+                    />
+                  </div>
+                ) : null}
               </div>
             </div>
             <div>

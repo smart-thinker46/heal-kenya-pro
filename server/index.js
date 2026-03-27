@@ -5,6 +5,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import multer from "multer";
 import { pool } from "./db.js";
 import { authMiddleware, hashPassword, requireAdmin, signToken, verifyPassword } from "./auth.js";
 
@@ -202,6 +203,34 @@ const normalizePhone = (phone) => {
   if (digits.length >= 10 && digits.length <= 15) return digits;
   return "";
 };
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.resolve(__dirname, "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+app.use("/uploads", express.static(uploadsDir));
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadsDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      const safeExt = ext && ext.length <= 10 ? ext : "";
+      cb(null, `${crypto.randomUUID()}${safeExt}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (String(file.mimetype || "").startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only image uploads are allowed."));
+    }
+  },
+});
 
 const extractIntaSendStatus = (body) =>
   body?.state ||
@@ -2418,6 +2447,20 @@ app.get("/api/admin/blog", authMiddleware, requireAdmin, async (_req, res) => {
   res.json(rows);
 });
 
+app.post(
+  "/api/admin/blog/cover-image",
+  authMiddleware,
+  requireAdmin,
+  upload.single("file"),
+  (req, res) => {
+    if (!req.file) {
+      res.status(400).json({ message: "No file uploaded." });
+      return;
+    }
+    res.json({ url: `/uploads/${req.file.filename}` });
+  },
+);
+
 app.post("/api/admin/blog", authMiddleware, requireAdmin, async (req, res) => {
   const { title, slug, excerpt, content, cover_image_url, author_name, published, published_at } = req.body || {};
   if (!title || !slug || !content || !author_name) {
@@ -2549,8 +2592,6 @@ app.use((err, req, res, next) => {
   res.status(status).json({ message });
 });
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, "../dist");
 const distIndexHtml = path.join(distDir, "index.html");
 const shouldServeFrontend = String(process.env.SERVE_FRONTEND || "true") !== "false";
